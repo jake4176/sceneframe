@@ -12,8 +12,46 @@ let ratio = "9:16";
 let panels = [];
 let projects = [];
 let activeProjectId = "";
+let activeHook = "A";
 let uploadTargetIdx = -1;
 let saveTimer = null;
+
+const CAMERA_MOVES = [
+  { id: "push-in", ko: "Slow Push-In (천천히 줌인)", en: "Slow Push-In", cue: "slow cinematic push-in" },
+  { id: "orbit", ko: "15° Orbit (스튜디오 회전)", en: "15° Studio Orbit", cue: "slow 15-degree camera orbit" },
+  { id: "handheld", ko: "Handheld POV (리얼 핸드헬드)", en: "Handheld POV", cue: "authentic handheld smartphone POV" },
+  { id: "whip-pan", ko: "Whip Pan (빠른 전환 패닝)", en: "Whip Pan", cue: "dynamic fast whip-pan transition" },
+  { id: "tracking", ko: "Tracking Pull-Back (줌아웃 추적)", en: "Tracking Pull-Back", cue: "smooth tracking pull-back reveal" },
+  { id: "static", ko: "Static Hero (정면 고정)", en: "Static Hero Shot", cue: "locked static tripod hero frame" }
+];
+
+const HOOK_VARIANTS = {
+  ko: {
+    A: { h: (t) => `아직도 ${t} 놓치고 계세요?`, c: () => `첫 3초, 강한 대비와 단호한 한마디로 스크롤을 멈추세요.` },
+    B: { h: (t) => `왜 다들 ${t}만 찾을까요?`, c: () => `호기심 질문으로 시청자의 '끝까지 보기'를 유도하세요.` },
+    C: { h: (t) => `저도 처음엔 똑같이 고민했어요`, c: () => `공감되는 실제 불편함에서 시작해 자연스럽게 해결로 넘어가세요.` }
+  },
+  en: {
+    A: { h: () => `Stop scrolling — don't miss this`, c: () => `Pattern-interrupt opening built to freeze the thumb in 2 seconds.` },
+    B: { h: (t) => `Why is everyone switching to ${t}?`, c: () => `Open a curiosity gap so viewers stay for the payoff.` },
+    C: { h: () => `I used to struggle with this too`, c: () => `Lead with genuine empathy before showing the quick fix.` }
+  }
+};
+
+function effectivePrompt(p) {
+  const base = String(p?.prompt || "").trim();
+  const lockOn = document.getElementById("chk-lock")?.checked;
+  const lockTxt = document.getElementById("input-lock")?.value?.trim();
+  const camObj = CAMERA_MOVES.find(m => m.id === p?.cam);
+  let out = base;
+  if (camObj && !out.toLowerCase().includes(camObj.cue.toLowerCase())) {
+    out = `${out} Camera movement: ${camObj.cue}.`;
+  }
+  if (lockOn && lockTxt && !out.toLowerCase().includes(lockTxt.toLowerCase())) {
+    out = `${out} Consistency lock: ${lockTxt}.`;
+  }
+  return out;
+}
 
 function makeId() {
   return "sf_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
@@ -326,6 +364,9 @@ function renderBoard() {
         </div>
         <input class="inline-title" type="text" data-field="headline" data-i="${i}" value="${esc(p.headline)}" aria-label="${en ? "Headline" : "헤드라인"}" />
         <textarea class="inline-cap" rows="2" data-field="caption" data-i="${i}" aria-label="${en ? "Caption" : "자막"}">${esc(p.caption)}</textarea>
+        <select class="cam-select" data-cam="${i}" aria-label="${en ? "Camera movement" : "카메라 무브먼트"}">
+          ${CAMERA_MOVES.map(m => `<option value="${m.id}" ${(p.cam || "push-in") === m.id ? "selected" : ""}>🎥 ${esc(en ? m.en : m.ko)}</option>`).join("")}
+        </select>
         <details class="prompt-drawer">
           <summary>
             <span class="sum-left">▸ ${en ? "AI Prompt" : "AI 프롬프트"}</span>
@@ -344,11 +385,19 @@ function renderBoard() {
       saveActiveProject();
     });
   });
+  grid.querySelectorAll("[data-cam]").forEach(sel => {
+    sel.addEventListener("change", () => {
+      const idx = Number(sel.dataset.cam);
+      panels[idx].cam = sel.value;
+      saveActiveProject(true);
+      toast(lang === "en" ? "Camera move added to prompt!" : "카메라 무브먼트가 프롬프트에 반영됐어요!");
+    });
+  });
   grid.querySelectorAll("[data-act='copy-p']").forEach(btn => {
     btn.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      copyText(panels[Number(btn.dataset.i)].prompt, lang === "en" ? "Prompt copied!" : "프롬프트를 복사했어요!");
+      copyText(effectivePrompt(panels[Number(btn.dataset.i)]), lang === "en" ? "Prompt copied (with lock & camera)!" : "프롬프트를 복사했어요 (잠금·카메라 반영)!");
     };
   });
   grid.querySelectorAll("[data-act='upload']").forEach(btn => {
@@ -450,8 +499,8 @@ async function generatePanelImage(idx) {
   p.loading = true; p.err = "";
   renderBoard();
   try {
-    let out = await callGeminiImage(key, model, p.prompt, true);
-    if (!out.ok && out.status === 400) out = await callGeminiImage(key, model, p.prompt, false);
+    let out = await callGeminiImage(key, model, effectivePrompt(p), true);
+    if (!out.ok && out.status === 400) out = await callGeminiImage(key, model, effectivePrompt(p), false);
     if (!out.ok) throw new Error(friendlyErr(out.status, out.data?.error?.message));
     const parts = out.data?.candidates?.[0]?.content?.parts || [];
     const imgPart = parts.find(x => x?.inlineData?.data || x?.inline_data?.data);
@@ -535,6 +584,12 @@ function applyLang(next) {
   document.getElementById("btn-play-board").textContent = en ? "▶ Play" : "▶ 재생";
   document.getElementById("btn-add-panel").textContent = en ? "+ Add Frame" : "+ 컷 추가";
   document.getElementById("btn-export-png").textContent = en ? "Board PNG" : "보드 PNG";
+  document.getElementById("btn-export-csv").textContent = "CSV";
+  document.getElementById("lbl-hooks").textContent = en ? "01 Hook" : "01 훅 변형";
+  document.getElementById("hook-a").textContent = en ? "A · Shock" : "A · 충격";
+  document.getElementById("hook-b").textContent = en ? "B · Question" : "B · 질문";
+  document.getElementById("hook-c").textContent = en ? "C · Empathy" : "C · 공감";
+  document.getElementById("lbl-lock").textContent = en ? "Style Lock" : "톤·캐릭터 잠금";
   document.getElementById("btn-p-prev").textContent = en ? "Prev" : "이전";
   document.getElementById("btn-p-next").textContent = en ? "Next" : "다음";
   document.getElementById("cases-title").textContent = en ? "See What You Can Turn into Motion" : "지금 잘 먹히는 숏폼·AI 모션 포맷";
@@ -600,6 +655,12 @@ function applyLangLabels() {
   document.getElementById("btn-play-board").textContent = en ? "▶ Play" : "▶ 재생";
   document.getElementById("btn-add-panel").textContent = en ? "+ Add Frame" : "+ 컷 추가";
   document.getElementById("btn-export-png").textContent = en ? "Board PNG" : "보드 PNG";
+  document.getElementById("btn-export-csv").textContent = "CSV";
+  document.getElementById("lbl-hooks").textContent = en ? "01 Hook" : "01 훅 변형";
+  document.getElementById("hook-a").textContent = en ? "A · Shock" : "A · 충격";
+  document.getElementById("hook-b").textContent = en ? "B · Question" : "B · 질문";
+  document.getElementById("hook-c").textContent = en ? "C · Empathy" : "C · 공감";
+  document.getElementById("lbl-lock").textContent = en ? "Style Lock" : "톤·캐릭터 잠금";
   document.getElementById("btn-p-prev").textContent = en ? "Prev" : "이전";
   document.getElementById("btn-p-next").textContent = en ? "Next" : "다음";
   document.getElementById("cases-title").textContent = en ? "See What You Can Turn into Motion" : "지금 잘 먹히는 숏폼·AI 모션 포맷";
@@ -655,8 +716,56 @@ document.getElementById("btn-generate").onclick = () => {
   toast(lang === "en" ? "Storyboard updated!" : "스토리보드를 새로 생성했어요!");
 };
 document.getElementById("btn-copy-all").onclick = () => {
-  const txt = panels.map((p, i) => `[0${i + 1} ${p.role}] ${p.prompt}`).join("\n\n");
-  copyText(txt, lang === "en" ? "All prompts copied!" : "전체 프롬프트를 복사했어요!");
+  const txt = panels.map((p, i) => `[0${i + 1} ${p.role}] ${effectivePrompt(p)}`).join("\n\n");
+  copyText(txt, lang === "en" ? "All prompts copied!" : "전체 프롬프트를 복사했어요 (잠금·카메라 포함)!");
+};
+
+/* ---------- Hook A/B/C Variant Swapper ---------- */
+document.querySelectorAll("[data-hook]").forEach(btn => {
+  btn.onclick = () => {
+    if (!panels.length) return;
+    activeHook = btn.dataset.hook;
+    document.querySelectorAll("[data-hook]").forEach(x => x.classList.toggle("active", x === btn));
+    const topic = document.getElementById("input-topic").value.trim() || (lang === "en" ? "this product" : "이 제품");
+    const v = HOOK_VARIANTS[lang][activeHook];
+    if (v) {
+      panels[0].headline = v.h(topic);
+      panels[0].caption = v.c(topic);
+      renderBoard();
+      saveActiveProject(true);
+      toast(lang === "en" ? `Applied Hook ${activeHook}!` : `01번 컷을 Hook ${activeHook}로 바꿨어요!`);
+    }
+  };
+});
+
+/* ---------- Shot List CSV Export (UTF-8 BOM for Excel / Notion / Sheets) ---------- */
+function csvCell(v) {
+  const s = String(v ?? "").replace(/"/g, '""');
+  return `"${s}"`;
+}
+function fmtTc(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+document.getElementById("btn-export-csv").onclick = () => {
+  let cursor = 0;
+  const rows = [["Shot_ID", "Timestamp", "Role", "Duration_s", "Camera_Move", "Headline", "Caption", "Visual_Prompt"]];
+  panels.forEach((p, i) => {
+    const d = Math.max(1, Number(p.dur) || 4);
+    const tc = `${fmtTc(cursor)}-${fmtTc(cursor + d)}`;
+    cursor += d;
+    const camLabel = CAMERA_MOVES.find(m => m.id === p.cam)?.en || p.cam || "Slow Push-In";
+    rows.push([`0${i + 1}`, tc, p.role, d, camLabel, p.headline, p.caption, effectivePrompt(p)]);
+  });
+  const csv = "\uFEFF" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "sceneframe-shotlist.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(lang === "en" ? "Shot list CSV exported!" : "타임코드 샷 리스트 CSV를 저장했어요!");
 };
 document.getElementById("btn-copy-script").onclick = () => {
   const txt = panels.map((p, i) => `0${i + 1} (${p.role}, ${p.dur}s) ${p.headline}\n${p.caption}`).join("\n\n");

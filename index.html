@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
   <header class="topbar">
@@ -92,11 +92,28 @@
           <button type="button" class="solid-btn sm" id="btn-play-board">▶ 재생</button>
           <button type="button" class="ghost-btn sm" id="btn-add-panel">+ 컷 추가</button>
           <button type="button" class="ghost-btn sm" id="btn-export-png">보드 PNG</button>
+          <button type="button" class="ghost-btn sm" id="btn-export-csv">CSV</button>
           <button type="button" class="ghost-btn sm" id="btn-copy-all">전체 프롬프트</button>
           <button type="button" class="ghost-btn sm" id="btn-copy-script">대본 복사</button>
           <button type="button" class="ghost-btn sm" id="btn-dl-json">JSON 저장</button>
         </div>
       </div>
+
+      <!-- Pro Controls Strip: Hook A/B/C Variants + Character/Style Consistency Lock -->
+      <div class="pro-strip">
+        <div class="hook-bar">
+          <span class="strip-lbl" id="lbl-hooks">01 훅 변형</span>
+          <button type="button" class="hook-btn active" data-hook="A" id="hook-a">A · 충격</button>
+          <button type="button" class="hook-btn" data-hook="B" id="hook-b">B · 질문</button>
+          <button type="button" class="hook-btn" data-hook="C" id="hook-c">C · 공감</button>
+        </div>
+        <label class="lock-bar">
+          <input type="checkbox" id="chk-lock" checked />
+          <span class="strip-lbl" id="lbl-lock">톤·캐릭터 잠금</span>
+          <input type="text" id="input-lock" value="matte cream ceramic mug, warm oak wood, soft morning light" placeholder="모든 컷에 공통 적용할 외형·조명 키워드" />
+        </label>
+      </div>
+
       <div class="board-grid" id="board-grid"></div>
     </section>
 
@@ -212,6 +229,6 @@
 
   <input type="file" id="hidden-file" accept="image/jpeg,image/png,image/webp" hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
