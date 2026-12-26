@@ -537,6 +537,12 @@ function applyLang(next) {
   document.getElementById("btn-export-png").textContent = en ? "Board PNG" : "보드 PNG";
   document.getElementById("btn-p-prev").textContent = en ? "Prev" : "이전";
   document.getElementById("btn-p-next").textContent = en ? "Next" : "다음";
+  document.getElementById("cases-title").textContent = en ? "See What You Can Turn into Motion" : "지금 잘 먹히는 숏폼·AI 모션 포맷";
+  document.getElementById("cases-sub").textContent = en
+    ? "Pick a trending 2026 short-form format to load its storyboard, captions & AI prompts straight into the editor."
+    : "클릭하면 해당 포맷의 스토리보드·자막·프롬프트가 위 편집기에 바로 적용됩니다.";
+  document.getElementById("btn-try-case").textContent = en ? "Try this format →" : "이 포맷으로 보드 만들기 →";
+  renderCaseShowcase();
   document.getElementById("lbl-template").textContent = en ? "Format" : "유형";
   document.getElementById("tpl-ad").textContent = en ? "Product Ad" : "상품 광고";
   document.getElementById("tpl-tip").textContent = en ? "Tips Short" : "정보형 숏폼";
@@ -596,6 +602,12 @@ function applyLangLabels() {
   document.getElementById("btn-export-png").textContent = en ? "Board PNG" : "보드 PNG";
   document.getElementById("btn-p-prev").textContent = en ? "Prev" : "이전";
   document.getElementById("btn-p-next").textContent = en ? "Next" : "다음";
+  document.getElementById("cases-title").textContent = en ? "See What You Can Turn into Motion" : "지금 잘 먹히는 숏폼·AI 모션 포맷";
+  document.getElementById("cases-sub").textContent = en
+    ? "Pick a trending 2026 short-form format to load its storyboard, captions & AI prompts straight into the editor."
+    : "클릭하면 해당 포맷의 스토리보드·자막·프롬프트가 위 편집기에 바로 적용됩니다.";
+  document.getElementById("btn-try-case").textContent = en ? "Try this format →" : "이 포맷으로 보드 만들기 →";
+  renderCaseShowcase();
   document.getElementById("lbl-template").textContent = en ? "Format" : "유형";
   document.getElementById("tpl-ad").textContent = en ? "Product Ad" : "상품 광고";
   document.getElementById("tpl-tip").textContent = en ? "Tips Short" : "정보형 숏폼";
@@ -929,6 +941,187 @@ document.getElementById("btn-new-proj").onclick = () => {
 };
 document.getElementById("input-topic").addEventListener("input", () => saveActiveProject());
 
+/* ---------- Trending Motion Use Cases Showcase (2026) ---------- */
+const MOTION_CASES = [
+  {
+    id: "grwm-ugc",
+    pill: "GRWM UGC",
+    model: "Seedance · Multi-Ref",
+    ratio: "9:16",
+    thumb: "samples/frame-01.jpg",
+    shortKo: "GRWM 루틴 UGC",
+    shortEn: "GRWM UGC Flow",
+    catKo: "인물·루틴 시퀀스",
+    catEn: "Synthetic UGC",
+    titleKo: "GRWM 루틴형 광고 시퀀스",
+    titleEn: "GRWM Routine Ad Flow",
+    descKo: "요즘 틱톡·릴스 전환율이 가장 높은 '준비하며 소개하는(GRWM)' 흐름입니다. 첫 3초 훅부터 사용 루틴·전후 반전까지 컷 일관성을 유지해 설계합니다.",
+    descEn: "The highest-trust organic format on Reels & TikTok. Map hook, routine use, and after-reveal beats while locking character continuity across shots.",
+    bulletsKo: ["첫 3초 공감 훅 + 실제 손 컷", "멀티 레퍼런스 캐릭터/톤 유지", "아침·출근·외출 루틴 자연 연출", "ClipHook·AI 영상 프롬프트 호환"],
+    bulletsEn: ["First 3s relatable hook beat", "Multi-reference continuity lock", "Casual routine POV pacing", "Ready for Seedance & ClipHook"],
+    topicKo: "아침 커피 루틴 미니멀 머그컵 GRWM 광고",
+    topicEn: "Morning Coffee Routine GRWM Ceramic Mug Ad",
+    panels: [
+      { role: "HOOK", dur: 3, angle: "핸드헬드 셀피 클로즈업", hKo: "아침마다 이 컵만 찾게 돼요", cKo: "첫 3초, 제품 들고 바로 말 거는 자연스러운 UGC 오프닝.", hEn: "I reach for this mug every morning", cEn: "Direct-to-camera UGC opening holding the product.", p: "Handheld smartphone POV close-up holding a matte cream ceramic mug in soft morning window light, candid authentic UGC style, aspect ratio 9:16, no text.", img: "samples/frame-01.jpg" },
+      { role: "PAIN", dur: 4, angle: "아이레벨 미디엄 컷", hKo: "예전엔 대충 컵에 마셨거든요", cKo: "어수선한 주방 컷으로 전/후 대비를 확실히 줍니다.", hEn: "Before: whatever cup was clean", cEn: "Quick contrast with a cluttered everyday counter.", p: "Candid cluttered kitchen counter with mismatched plastic cup under flat indoor morning light, authentic unpolished UGC look, aspect ratio 9:16, no text.", img: "samples/frame-02.jpg" },
+      { role: "ROUTINE", dur: 4, angle: "45도 햇살 패닝", hKo: "따뜻한 김 올라올 때 기분 전환", cKo: "오크 테이블 햇살 컷으로 감성·질감을 살립니다.", hEn: "Sunlight, steam, instant reset", cEn: "Warm lifestyle motion cut showcasing morning ambiance.", p: "Warm morning sunlight pouring across a minimalist cream ceramic mug with gentle steam rising on oak wood table, smooth slow camera drift, aspect ratio 9:16, no text.", img: "samples/frame-03.jpg" },
+      { role: "DETAIL CTA", dur: 4, angle: "매크로 디테일", hKo: "손에 감기는 이 그립감, 프로필에서", cKo: "유약 질감·손잡이 디테일 + 짧은 CTA로 마무리.", hEn: "Matte glaze feel — link in bio", cEn: "Tactile macro shot closing with one crisp CTA.", p: "Macro close-up of matte ceramic mug handle and smooth glaze on linen cloth, subtle studio daylight, clean negative space, aspect ratio 9:16, no text.", img: "samples/frame-04.jpg" }
+    ]
+  },
+  {
+    id: "pain-point",
+    pill: "PAIN-POINT AD",
+    model: "Kling 3.0/4.0 · Fast Cut",
+    ratio: "9:16",
+    thumb: "samples/frame-02.jpg",
+    shortKo: "문제 직격 15초",
+    shortEn: "Pain-Point Ad",
+    catKo: "직접 반응 광고",
+    catEn: "Direct Response",
+    titleKo: "Pain-Point 직격 15초 광고",
+    titleEn: "Problem-First 15s Ad",
+    descKo: "스크롤을 멈추게 하는 부정 대비 훅(0~2초) → 즉각 해결 데모 → 사회적 증거/CTA 구조. 메타·틱톡 스파크 애즈 테스트에 바로 씁니다.",
+    descEn: "Stop the scroll with a blunt pain point (0–2s), jump into a crisp demo fix, and close with proof + CTA for Spark Ads testing.",
+    bulletsKo: ["0~2초 문제 장면으로 이탈 방지", "해결 전/후 빠른 교차 편집", "훅 3종 변형 테스트에 최적", "상품 SKU·라벨 선명도 중심"],
+    bulletsEn: ["0–2s blunt problem scroll-stopper", "Fast before/after cut rhythm", "Built for 3× hook variant tests", "Crisp SKU & packshot framing"],
+    topicKo: "주방 아침 정리 스트레스 해결 머그컵 15초 광고",
+    topicEn: "End Morning Kitchen Clutter in 15 Seconds",
+    panels: [
+      { role: "HOOK", dur: 2, angle: "급한 핸드헬드 POV", hKo: "아침부터 이 꼴이면 하루 망치죠", cKo: "지저분한 카운터 장면으로 시선을 강하게 잡습니다.", hEn: "Starting the day like this?", cEn: "Start right on the frustrating everyday mess.", p: "Slightly shaky raw handheld POV of a cluttered kitchen sink and lukewarm coffee cup in flat morning light, relatable pain-point ad frame, aspect ratio 9:16, no text.", img: "samples/frame-02.jpg" },
+      { role: "SHIFT", dur: 4, angle: "매치컷 전환", hKo: "딱 하나만 바꿨습니다", cKo: "어수선한 컷에서 단정한 창가 컷으로 매치컷!", hEn: "We swapped just one thing", cEn: "Crisp match-cut into calm clean composition.", p: "Clean minimalist matte ceramic mug centered beside sunlit window on wooden table, dramatic calm contrast, crisp commercial photography, aspect ratio 9:16, no text.", img: "samples/frame-01.jpg" },
+      { role: "DEMO", dur: 5, angle: "슬로우 오비트", hKo: "보온·그립·세척까지 한 번에", cKo: "햇살 속 실사용 장면으로 장점 3개를 짧게 정리.", hEn: "Heat, grip, easy rinse", cEn: "Show key benefits cleanly in motion.", p: "Slow 15-degree orbit around steaming matte ceramic coffee mug on warm oak surface, morning rays, sharp studio focus, aspect ratio 9:16, no text.", img: "samples/frame-03.jpg" },
+      { role: "CTA", dur: 4, angle: "정면 히어로 팩샷", hKo: "오늘만 무료배송 · 지금 확인", cKo: "깔끔한 여백 컷 위에 짧은 행동 유도.", hEn: "See why it's trending", cEn: "Clean packshot leaving room for CTA text.", p: "Crisp macro hero frame of ceramic mug texture and handle with open negative space for bold ad headline, editorial studio light, aspect ratio 9:16, no text.", img: "samples/frame-04.jpg" }
+    ]
+  },
+  {
+    id: "product-to-video",
+    pill: "PRODUCT → VIDEO",
+    model: "Kling · I2V Orbit",
+    ratio: "9:16",
+    thumb: "samples/frame-03.jpg",
+    shortKo: "상품 사진→영상",
+    shortEn: "Product-to-Video",
+    catKo: "커머스 B-roll",
+    catEn: "Ecommerce I2V",
+    titleKo: "정지 상품 사진 → 모션 영상",
+    titleEn: "Product-to-Video B-Roll",
+    descKo: "FlashTone Studio에서 보정한 깔끔한 팩샷 1장을 첫 프레임으로 넣고, 15° 오비트·김·빛 번짐 모션을 얹는 가장 안정적인 광고 워크플로입니다.",
+    descEn: "Lock branding with one approved studio packshot first, then animate subtle 15° orbit, steam rise, or sunlight sweeps with I2V.",
+    bulletsKo: ["라벨·형태 왜곡 최소화", "15° 스튜디오 오비트 프롬프트", "FlashTone 보정컷 직결 워크플로", "상세페이지·릴스 동시 활용"],
+    bulletsEn: ["Protects exact product shape", "15° studio orbit motion cues", "Pairs directly with FlashTone", "Detail page + Reels dual use"],
+    topicKo: "세라믹 머그컵 스튜디오 팩샷 I2V 모션 광고",
+    topicEn: "Studio Packshot to Motion — Ceramic Mug",
+    panels: [
+      { role: "PACKSHOT", dur: 4, angle: "정면 센터 고정", hKo: "첫 프레임은 선명한 팩샷으로", cKo: "정확한 색감·비율을 잠근 기준 이미지를 배치합니다.", hEn: "Start from one clean packshot", cEn: "Anchor exact product silhouette and glaze.", p: "Clean centered studio packshot of minimalist ceramic mug on neutral warm oak table, crisp natural key light, aspect ratio 9:16, no text.", img: "samples/frame-04.jpg" },
+      { role: "ORBIT", dur: 4, angle: "15° 슬로우 오비트", hKo: "빛과 함께 천천히 회전", cKo: "제품 형태를 깨지 않는 부드러운 15도 카메라 무브.", hEn: "Gentle 15° studio orbit", cEn: "Subtle orbit keeping geometry crisp.", p: "Image-to-video slow 15-degree camera orbit around the matte ceramic mug as sunlight sweeps across the glaze, realistic physics, aspect ratio 9:16, no text.", img: "samples/frame-03.jpg" },
+      { role: "HERO", dur: 4, angle: "아이레벨 줌아웃", hKo: "일상 공간 속 자연스러운 비율", cKo: "테이블·창가 맥락으로 실사용 크기를 보여줍니다.", hEn: "Scale in real morning light", cEn: "Pull back to anchor true lifestyle scale.", p: "Gentle camera pull-back revealing the ceramic mug resting by a calm morning window with warm wood tones, editorial film look, aspect ratio 9:16, no text.", img: "samples/frame-01.jpg" },
+      { role: "END CARD", dur: 3, angle: "정지 컷", hKo: "상세페이지·릴스 바로 적용", cKo: "여백 위에 로고·가격·링크만 얹으면 완성.", hEn: "Ready for product page & ads", cEn: "Clean still frame built for overlay text.", p: "Minimal refined product detail frame with soft neutral daylight and generous negative space, commercial packshot aesthetic, aspect ratio 9:16, no text.", img: "samples/frame-04.jpg" }
+    ]
+  },
+  {
+    id: "sequence-beats",
+    pill: "SEQUENCE",
+    model: "Seedance · Beats",
+    ratio: "16:9",
+    thumb: "samples/frame-04.jpg",
+    shortKo: "스토리보드 시퀀스",
+    shortEn: "Storyboard Sequence",
+    catKo: "브랜드 필름",
+    catEn: "Brand Film Beats",
+    titleKo: "스토리보드 시퀀스 · 비트 전환",
+    titleEn: "Storyboard Sequences",
+    descKo: "단일 컷이 아닌 4~6개 장면 비트와 트랜지션을 미리 설계해, 브랜드 필름·유튜브 인트로·룩북 영상 흐름을 한 번에 검증합니다.",
+    descEn: "Turn shot plans and sequential beats into short motion tests for transitions, pacing, and brand film concepts before production.",
+    bulletsKo: ["컷 간 시선·리듬 매치 설계", "유튜브·광고 피치덱 PNG 저장", "트랜지션·앵글 명시 프롬프트", "애니매틱 플레이어로 즉시 검수"],
+    bulletsEn: ["Match-cut pacing across beats", "Pitch-ready Board PNG export", "Explicit camera & transition cues", "Instant animatic playback check"],
+    topicKo: "감성 카페 브랜드 론칭 4비트 시퀀스",
+    topicEn: "Minimal Coffee Brand Launch — 4-Beat Film",
+    panels: [
+      { role: "BEAT 1", dur: 4, angle: "와이드 에스타블리싱", hKo: "아침이 시작되는 조용한 창가", cKo: "공간의 온도와 브랜드 무드를 먼저 심습니다.", hEn: "Quiet morning by the window", cEn: "Establish tone, light, and stillness.", p: "Cinematic wide establishing shot of a minimalist ceramic coffee mug beside a sunlit wooden window, gentle morning dust motes, film grain, aspect ratio 16:9, no text.", img: "samples/frame-01.jpg" },
+      { role: "BEAT 2", dur: 4, angle: "탑다운 모션", hKo: "빛이 건너는 따뜻한 테이블", cKo: "카메라가 천천히 미끄러지며 리듬을 만듭니다.", hEn: "Sunlight sweeps the oak table", cEn: "Slow glide to introduce warmth and motion.", p: "Smooth slow lateral glide over a warm oak table as morning sunlight illuminates rising coffee steam from a ceramic mug, aspect ratio 16:9, no text.", img: "samples/frame-03.jpg" },
+      { role: "BEAT 3", dur: 4, angle: "매크로 디테일", hKo: "손끝에 남는 무광의 질감", cKo: "브랜드가 지킨 마감 디테일을 클로즈업으로 강조.", hEn: "Craft you feel on first touch", cEn: "Intimate macro proof of material quality.", p: "Cinematic macro shot tracing the curved handle and subtle matte speckle glaze of a handmade ceramic mug on linen, shallow depth of field, aspect ratio 16:9, no text.", img: "samples/frame-04.jpg" },
+      { role: "BEAT 4", dur: 4, angle: "엔딩 여운 컷", hKo: "매일의 첫 잔을 특별하게", cKo: "잔잔한 여운과 함께 브랜드 로고·슬로건 배치.", hEn: "Make the first cup yours", cEn: "Calm hero frame ready for brand end card.", p: "Serene wide hero composition of minimalist ceramic mug on sunlit wood table, generous clean space for brand title, golden morning tones, aspect ratio 16:9, no text.", img: "samples/frame-01.jpg" }
+    ]
+  }
+];
+
+let activeCaseIdx = 0;
+let casePlaying = true;
+let caseProgress = 0;
+
+function renderCaseShowcase() {
+  const en = lang === "en";
+  const c = MOTION_CASES[activeCaseIdx];
+  document.getElementById("case-cat").textContent = en ? c.catEn : c.catKo;
+  document.getElementById("case-model").textContent = c.model;
+  document.getElementById("case-name").textContent = en ? c.titleEn : c.titleKo;
+  document.getElementById("case-desc").textContent = en ? c.descEn : c.descKo;
+  document.getElementById("case-bullets").innerHTML = (en ? c.bulletsEn : c.bulletsKo).map(b => `<li>${esc(b)}</li>`).join("");
+  document.getElementById("case-img").src = c.thumb;
+  document.getElementById("case-pill").textContent = c.pill;
+  document.getElementById("case-ratio").textContent = `${c.ratio} · ${c.panels.reduce((s, p) => s + p.dur, 0)}s`;
+
+  const thumbs = document.getElementById("cases-thumbs");
+  thumbs.innerHTML = MOTION_CASES.map((mc, i) => `
+    <button type="button" class="case-thumb ${i === activeCaseIdx ? "active" : ""}" data-ci="${i}">
+      <img src="${mc.thumb}" alt="${esc(en ? mc.shortEn : mc.shortKo)}" />
+      <span>${esc(en ? mc.shortEn : mc.shortKo)}</span>
+    </button>
+  `).join("");
+  thumbs.querySelectorAll(".case-thumb").forEach(btn => {
+    btn.onclick = () => {
+      activeCaseIdx = Number(btn.dataset.ci);
+      caseProgress = 0;
+      renderCaseShowcase();
+    };
+  });
+}
+
+document.getElementById("btn-case-toggle").onclick = () => {
+  casePlaying = !casePlaying;
+  document.querySelector(".cases-stage").classList.toggle("paused", !casePlaying);
+  document.getElementById("btn-case-toggle").textContent = casePlaying ? "❚❚" : "▶";
+};
+
+setInterval(() => {
+  if (!casePlaying) return;
+  caseProgress += 2;
+  const fill = document.getElementById("case-fill");
+  if (fill) fill.style.width = `${Math.min(100, caseProgress)}%`;
+  if (caseProgress >= 100) {
+    caseProgress = 0;
+    activeCaseIdx = (activeCaseIdx + 1) % MOTION_CASES.length;
+    renderCaseShowcase();
+  }
+}, 140);
+
+document.getElementById("btn-try-case").onclick = () => {
+  const en = lang === "en";
+  const c = MOTION_CASES[activeCaseIdx];
+  activeProjectId = makeId();
+  ratio = c.ratio;
+  panelCount = c.panels.length;
+  document.getElementById("input-topic").value = en ? c.topicEn : c.topicKo;
+  document.querySelectorAll("[data-ratio]").forEach(x => x.classList.toggle("active", x.dataset.ratio === ratio));
+  document.querySelectorAll("[data-count]").forEach(x => x.classList.toggle("active", Number(x.dataset.count) === panelCount));
+  panels = c.panels.map((p, idx) => ({
+    idx,
+    role: p.role,
+    dur: p.dur,
+    angle: p.angle,
+    headline: en ? p.hEn : p.hKo,
+    caption: en ? p.cEn : p.cKo,
+    prompt: p.p,
+    imgUrl: p.img,
+    err: "",
+    loading: false
+  }));
+  renderBoard();
+  saveActiveProject(true);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  toast(en ? `Loaded "${c.pill}" storyboard!` : `"${c.shortKo}" 포맷을 보드에 불러왔어요!`);
+};
+
 // Init: restore last saved project if available
 loadProjectsStore();
 const initialProj = projects.find(p => p.id === activeProjectId) || projects[0];
@@ -939,3 +1132,4 @@ if (initialProj && Array.isArray(initialProj.panels) && initialProj.panels.lengt
   activeProjectId = makeId();
   applyLang(lang);
 }
+renderCaseShowcase();
