@@ -1,6 +1,8 @@
 const KEY_STORAGE = "sceneframe_gemini_api_key";
 const MODEL_STORAGE = "sceneframe_gemini_model";
 const LANG_STORAGE = "sceneframe_lang";
+const PROJECTS_STORAGE = "sceneframe_projects_v1";
+const ACTIVE_PROJ_STORAGE = "sceneframe_active_id_v1";
 const DEFAULT_MODEL = "gemini-nano-banana-3";
 
 let lang = localStorage.getItem(LANG_STORAGE) || ((navigator.language || "ko").toLowerCase().startsWith("ko") ? "ko" : "en");
@@ -8,7 +10,191 @@ let tpl = "ad";
 let panelCount = 4;
 let ratio = "9:16";
 let panels = [];
+let projects = [];
+let activeProjectId = "";
 let uploadTargetIdx = -1;
+let saveTimer = null;
+
+function makeId() {
+  return "sf_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+}
+
+function loadProjectsStore() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PROJECTS_STORAGE) || "[]");
+    if (Array.isArray(raw)) projects = raw;
+  } catch {
+    projects = [];
+  }
+  activeProjectId = localStorage.getItem(ACTIVE_PROJ_STORAGE) || "";
+}
+
+function updateSaveIndicator(txt) {
+  const el = document.getElementById("save-ind");
+  if (el) el.textContent = txt;
+}
+
+function updateProjectCount() {
+  const el = document.getElementById("proj-count");
+  if (el) el.textContent = String(projects.length);
+}
+
+function persistProjects() {
+  try {
+    localStorage.setItem(PROJECTS_STORAGE, JSON.stringify(projects));
+    localStorage.setItem(ACTIVE_PROJ_STORAGE, activeProjectId);
+    updateSaveIndicator(lang === "en" ? "Saved" : "자동 저장됨");
+  } catch {
+    // Quota fallback: strip large base64 images so text boards always persist safely
+    try {
+      const light = projects.map(pr => ({
+        ...pr,
+        panels: (pr.panels || []).map(p => ({
+          ...p,
+          imgUrl: String(p.imgUrl || "").startsWith("data:") ? "" : p.imgUrl
+        }))
+      }));
+      localStorage.setItem(PROJECTS_STORAGE, JSON.stringify(light));
+      localStorage.setItem(ACTIVE_PROJ_STORAGE, activeProjectId);
+      updateSaveIndicator(lang === "en" ? "Saved (text only)" : "텍스트만 저장됨");
+    } catch {
+      updateSaveIndicator(lang === "en" ? "Save full" : "저장 공간 부족");
+    }
+  }
+  updateProjectCount();
+}
+
+function saveActiveProject(immediate = false) {
+  const run = () => {
+    const topic = document.getElementById("input-topic")?.value?.trim() || (lang === "en" ? "Untitled Board" : "제목 없는 보드");
+    const snapshot = {
+      id: activeProjectId || makeId(),
+      title: topic,
+      tpl,
+      panelCount,
+      ratio,
+      panels: panels.map(p => ({
+        role: p.role,
+        dur: p.dur,
+        angle: p.angle,
+        headline: p.headline,
+        caption: p.caption,
+        prompt: p.prompt,
+        imgUrl: p.imgUrl || ""
+      })),
+      updatedAt: Date.now()
+    };
+    activeProjectId = snapshot.id;
+    const idx = projects.findIndex(p => p.id === snapshot.id);
+    if (idx >= 0) projects[idx] = snapshot;
+    else projects.unshift(snapshot);
+    persistProjects();
+  };
+  clearTimeout(saveTimer);
+  if (immediate) run();
+  else {
+    updateSaveIndicator(lang === "en" ? "Saving..." : "저장 중...");
+    saveTimer = setTimeout(run, 250);
+  }
+}
+
+function loadProjectIntoUI(proj) {
+  if (!proj) return;
+  activeProjectId = proj.id;
+  localStorage.setItem(ACTIVE_PROJ_STORAGE, activeProjectId);
+  tpl = proj.tpl || "ad";
+  panelCount = Number(proj.panelCount) || (proj.panels?.length || 4);
+  ratio = proj.ratio || "9:16";
+  document.getElementById("input-topic").value = proj.title || "";
+  document.querySelectorAll("[data-tpl]").forEach(x => x.classList.toggle("active", x.dataset.tpl === tpl));
+  document.querySelectorAll("[data-count]").forEach(x => x.classList.toggle("active", Number(x.dataset.count) === panelCount));
+  document.querySelectorAll("[data-ratio]").forEach(x => x.classList.toggle("active", x.dataset.ratio === ratio));
+  panels = (proj.panels || []).map((p, idx) => ({
+    idx,
+    role: p.role || `SCENE ${idx + 1}`,
+    dur: Number(p.dur) || 5,
+    angle: p.angle || "",
+    headline: p.headline || "",
+    caption: p.caption || "",
+    prompt: p.prompt || "",
+    imgUrl: p.imgUrl || SAMPLE_FRAMES[idx % SAMPLE_FRAMES.length],
+    err: "",
+    loading: false
+  }));
+  renderBoard();
+  updateProjectCount();
+}
+
+function formatSavedTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function renderProjectDrawer() {
+  const en = lang === "en";
+  const listEl = document.getElementById("proj-list");
+  if (!listEl) return;
+  const sorted = [...projects].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  listEl.innerHTML = sorted.map(pr => {
+    const dur = (pr.panels || []).reduce((s, p) => s + Number(p.dur || 0), 0);
+    const activeCls = pr.id === activeProjectId ? "active" : "";
+    return `<div class="proj-item ${activeCls}" data-pid="${esc(pr.id)}">
+      <div class="proj-item-top">
+        <div class="proj-item-title">${esc(pr.title || (en ? "Untitled Board" : "제목 없는 보드"))}</div>
+      </div>
+      <div class="proj-item-meta">${(pr.panels || []).length}${en ? " panels" : "컷"} · ${dur}s · ${esc(pr.ratio || "9:16")} · ${formatSavedTime(pr.updatedAt)}</div>
+      <div class="proj-item-actions">
+        <button type="button" class="proj-act" data-pact="dup" data-pid="${esc(pr.id)}">${en ? "Duplicate" : "복제"}</button>
+        <button type="button" class="proj-act del" data-pact="del" data-pid="${esc(pr.id)}">${en ? "Delete" : "삭제"}</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  listEl.querySelectorAll(".proj-item").forEach(el => {
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-pact]")) return;
+      const found = projects.find(p => p.id === el.dataset.pid);
+      if (found) {
+        loadProjectIntoUI(found);
+        document.getElementById("proj-drawer").hidden = true;
+        toast(en ? "Board loaded!" : "보드를 불러왔어요!");
+      }
+    });
+  });
+  listEl.querySelectorAll("[data-pact='dup']").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const orig = projects.find(p => p.id === btn.dataset.pid);
+      if (!orig) return;
+      const copy = JSON.parse(JSON.stringify(orig));
+      copy.id = makeId();
+      copy.title = `${orig.title || (en ? "Board" : "보드")} ${en ? "(Copy)" : "(사본)"}`;
+      copy.updatedAt = Date.now();
+      projects.unshift(copy);
+      persistProjects();
+      loadProjectIntoUI(copy);
+      renderProjectDrawer();
+      toast(en ? "Duplicated!" : "보드를 복제했어요!");
+    };
+  });
+  listEl.querySelectorAll("[data-pact='del']").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.pid;
+      projects = projects.filter(p => p.id !== id);
+      if (projects.length === 0) {
+        activeProjectId = makeId();
+        buildStoryboard();
+      } else if (activeProjectId === id) {
+        loadProjectIntoUI(projects[0]);
+      }
+      persistProjects();
+      renderProjectDrawer();
+      toast(en ? "Deleted." : "보드를 삭제했어요.");
+    };
+  });
+}
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -101,6 +287,7 @@ function buildStoryboard() {
     loading: false
   }));
   renderBoard();
+  saveActiveProject(true);
 }
 
 function renderBoard() {
@@ -154,6 +341,7 @@ function renderBoard() {
     el.addEventListener("input", () => {
       const idx = Number(el.dataset.i);
       panels[idx][el.dataset.field] = el.value;
+      saveActiveProject();
     });
   });
   grid.querySelectorAll("[data-act='copy-p']").forEach(btn => {
@@ -178,6 +366,7 @@ function renderBoard() {
       if (i <= 0) return;
       [panels[i - 1], panels[i]] = [panels[i], panels[i - 1]];
       renderBoard();
+      saveActiveProject(true);
     };
   });
   grid.querySelectorAll("[data-act='down']").forEach(btn => {
@@ -186,6 +375,7 @@ function renderBoard() {
       if (i >= panels.length - 1) return;
       [panels[i], panels[i + 1]] = [panels[i + 1], panels[i]];
       renderBoard();
+      saveActiveProject(true);
     };
   });
   grid.querySelectorAll("[data-act='del']").forEach(btn => {
@@ -193,6 +383,7 @@ function renderBoard() {
       if (panels.length <= 1) return;
       panels.splice(Number(btn.dataset.i), 1);
       renderBoard();
+      saveActiveProject(true);
     };
   });
 }
@@ -268,6 +459,7 @@ async function generatePanelImage(idx) {
     const inline = imgPart.inlineData || imgPart.inline_data;
     p.imgUrl = `data:${inline.mimeType || inline.mime_type || "image/png"};base64,${inline.data}`;
     toast(lang === "en" ? `Frame 0${idx + 1} generated!` : `0${idx + 1}번 시안 생성 완료!`);
+    saveActiveProject(true);
   } catch (e) {
     p.err = e?.name === "TypeError"
       ? (lang === "en" ? "Network/CORS error calling Gemini API." : "네트워크/CORS 오류: API에 연결할 수 없습니다.")
@@ -313,6 +505,7 @@ document.getElementById("hidden-file").addEventListener("change", (e) => {
     panels[uploadTargetIdx].imgUrl = String(reader.result || "");
     panels[uploadTargetIdx].err = "";
     renderBoard();
+    saveActiveProject(true);
     toast(lang === "en" ? "Image uploaded!" : "이미지를 적용했어요!");
   };
   reader.readAsDataURL(file);
@@ -326,6 +519,11 @@ function applyLang(next) {
   document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
   const en = lang === "en";
   document.getElementById("hdr-sub").textContent = en ? "Storyboard Studio" : "스토리보드 · 프롬프트 스튜디오";
+  document.getElementById("btn-projects").innerHTML = `${en ? "Boards" : "내 보드"} <span class="proj-count" id="proj-count">${projects.length}</span>`;
+  document.getElementById("drawer-title").textContent = en ? "My Storyboards" : "내 스토리보드";
+  document.getElementById("btn-new-proj").textContent = en ? "+ New Storyboard" : "+ 새 스토리보드";
+  document.getElementById("drawer-note").textContent = en ? "All boards auto-save to browser localStorage." : "모든 보드는 브라우저(localStorage)에 자동 저장됩니다.";
+  document.getElementById("save-ind").textContent = en ? "Saved" : "자동 저장됨";
   document.getElementById("btn-api-modal").textContent = en ? "AI Key" : "AI 키";
   document.getElementById("btn-copy-all").textContent = en ? "Copy Prompts" : "전체 프롬프트";
   document.getElementById("hero-title").textContent = en ? "One line → Clean storyboard" : "주제 한 줄로 스토리보드 완성";
@@ -367,6 +565,60 @@ function applyLang(next) {
   if (en && topicEl.value === "미니멀 세라믹 머그컵 아침 루틴 광고") topicEl.value = "Minimal Ceramic Mug Morning Ad";
   if (!en && topicEl.value === "Minimal Ceramic Mug Morning Ad") topicEl.value = "미니멀 세라믹 머그컵 아침 루틴 광고";
   buildStoryboard();
+}
+
+function applyLangTextOnly(next) {
+  lang = next === "en" ? "en" : "ko";
+  localStorage.setItem(LANG_STORAGE, lang);
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+  applyLangLabels();
+}
+
+function applyLangLabels() {
+  const en = lang === "en";
+  document.getElementById("hdr-sub").textContent = en ? "Storyboard Studio" : "스토리보드 · 프롬프트 스튜디오";
+  document.getElementById("btn-projects").innerHTML = `${en ? "Boards" : "내 보드"} <span class="proj-count" id="proj-count">${projects.length}</span>`;
+  document.getElementById("drawer-title").textContent = en ? "My Storyboards" : "내 스토리보드";
+  document.getElementById("btn-new-proj").textContent = en ? "+ New Storyboard" : "+ 새 스토리보드";
+  document.getElementById("drawer-note").textContent = en ? "All boards auto-save to browser localStorage." : "모든 보드는 브라우저(localStorage)에 자동 저장됩니다.";
+  document.getElementById("save-ind").textContent = en ? "Saved" : "자동 저장됨";
+  document.getElementById("btn-api-modal").textContent = en ? "AI Key" : "AI 키";
+  document.getElementById("btn-copy-all").textContent = en ? "Copy Prompts" : "전체 프롬프트";
+  document.getElementById("hero-title").textContent = en ? "One line → Clean storyboard" : "주제 한 줄로 스토리보드 완성";
+  document.getElementById("hero-sub").textContent = en
+    ? "Draft scenes, captions & prompts in one calm grid — export straight to ClipHook."
+    : "컷별 대본·자막·프롬프트를 바로 정리하고 ClipHook JSON으로 내보내세요.";
+  document.getElementById("btn-generate").textContent = en ? "Generate" : "생성";
+  document.getElementById("btn-ai-script").textContent = en ? "AI Script" : "AI 대본";
+  document.getElementById("btn-play-board").textContent = en ? "▶ Play" : "▶ 재생";
+  document.getElementById("btn-add-panel").textContent = en ? "+ Add Frame" : "+ 컷 추가";
+  document.getElementById("btn-export-png").textContent = en ? "Board PNG" : "보드 PNG";
+  document.getElementById("btn-p-prev").textContent = en ? "Prev" : "이전";
+  document.getElementById("btn-p-next").textContent = en ? "Next" : "다음";
+  document.getElementById("lbl-template").textContent = en ? "Format" : "유형";
+  document.getElementById("tpl-ad").textContent = en ? "Product Ad" : "상품 광고";
+  document.getElementById("tpl-tip").textContent = en ? "Tips Short" : "정보형 숏폼";
+  document.getElementById("tpl-story").textContent = en ? "Brand Story" : "브랜드 스토리";
+  document.getElementById("lbl-panels").textContent = en ? "Panels" : "컷 수";
+  document.getElementById("cnt-4").textContent = en ? "4 Panels" : "4컷";
+  document.getElementById("cnt-6").textContent = en ? "6 Panels" : "6컷";
+  document.getElementById("lbl-ratio").textContent = en ? "Ratio" : "비율";
+  document.getElementById("btn-copy-script").textContent = en ? "Copy Script" : "대본 복사";
+  document.getElementById("btn-dl-json").textContent = en ? "Save JSON" : "JSON 저장";
+  document.getElementById("ftr-free").textContent = en ? "Free in-browser planner · No signup required" : "가입·서버 비용 없이 브라우저에서 무료 동작";
+  document.getElementById("ftr-note").textContent = en
+    ? "Optional AI frame previews use your own Gemini API key (BYOK), sent directly from your browser to Google without passing through our server."
+    : "AI 시안 생성은 선택 기능(BYOK)이며, 입력한 Gemini API 키는 우리 서버를 거치지 않고 브라우저에서 Google API로 직접 전송됩니다.";
+  document.getElementById("modal-title").textContent = en ? "Gemini API Key (BYOK)" : "Gemini AI 키 설정 (BYOK)";
+  document.getElementById("modal-desc").textContent = en
+    ? "Your key is stored only in browser localStorage and sent directly from your browser to the Google Gemini API."
+    : "키를 입력하면 각 컷의 참고 시안 이미지를 생성할 수 있습니다. 키는 브라우저(localStorage)에만 저장되며 우리 서버를 거치지 않고 Google Gemini API로 직접 전송됩니다.";
+  document.getElementById("lbl-model").textContent = en ? "Model ID" : "모델 ID";
+  document.getElementById("lbl-key").textContent = en ? "Gemini API Key" : "Gemini API 키";
+  document.getElementById("lnk-aistudio").textContent = en ? "Get a key at Google AI Studio ↗" : "Google AI Studio에서 키 발급받기 ↗";
+  document.getElementById("btn-clear-key").textContent = en ? "Clear" : "키 삭제";
+  document.getElementById("btn-save-key").textContent = en ? "Save" : "저장";
 }
 
 /* ---------- Events ---------- */
@@ -653,5 +905,37 @@ document.getElementById("btn-export-png").onclick = async () => {
   }
 };
 
-// Init
-applyLang(lang);
+/* ---------- Projects Drawer Events ---------- */
+const projDrawer = document.getElementById("proj-drawer");
+document.getElementById("btn-projects").onclick = () => {
+  saveActiveProject(true);
+  renderProjectDrawer();
+  projDrawer.hidden = false;
+};
+document.getElementById("btn-close-drawer").onclick = () => { projDrawer.hidden = true; };
+projDrawer.addEventListener("click", (e) => { if (e.target === projDrawer) projDrawer.hidden = true; });
+document.getElementById("btn-new-proj").onclick = () => {
+  const en = lang === "en";
+  activeProjectId = makeId();
+  document.getElementById("input-topic").value = en ? "New Storyboard" : "새 스토리보드";
+  tpl = "ad"; panelCount = 4; ratio = "9:16";
+  document.querySelectorAll("[data-tpl]").forEach(x => x.classList.toggle("active", x.dataset.tpl === tpl));
+  document.querySelectorAll("[data-count]").forEach(x => x.classList.toggle("active", Number(x.dataset.count) === panelCount));
+  document.querySelectorAll("[data-ratio]").forEach(x => x.classList.toggle("active", x.dataset.ratio === ratio));
+  buildStoryboard();
+  renderProjectDrawer();
+  projDrawer.hidden = true;
+  toast(en ? "Created a new board!" : "새 스토리보드를 만들었어요!");
+};
+document.getElementById("input-topic").addEventListener("input", () => saveActiveProject());
+
+// Init: restore last saved project if available
+loadProjectsStore();
+const initialProj = projects.find(p => p.id === activeProjectId) || projects[0];
+if (initialProj && Array.isArray(initialProj.panels) && initialProj.panels.length) {
+  applyLangTextOnly(lang);
+  loadProjectIntoUI(initialProj);
+} else {
+  activeProjectId = makeId();
+  applyLang(lang);
+}

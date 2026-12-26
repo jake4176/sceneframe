@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Crect x='14' y='16' width='16' height='14' rx='3' fill='%23fff'/%3E%3Crect x='34' y='16' width='16' height='14' rx='3' fill='%23a5b4fc'/%3E%3Crect x='14' y='34' width='16' height='14' rx='3' fill='%2367e8f9'/%3E%3Crect x='34' y='34' width='16' height='14' rx='3' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <header class="topbar">
@@ -31,6 +31,7 @@
       <span class="sub" id="hdr-sub">스토리보드 · 프롬프트 스튜디오</span>
     </div>
     <div class="top-actions">
+      <button type="button" class="ghost-btn" id="btn-projects">내 보드 <span class="proj-count" id="proj-count">1</span></button>
       <span class="lang-switch" role="group" aria-label="Language">
         <button type="button" class="lang-btn active" data-lang="ko">KO</button>
         <button type="button" class="lang-btn" data-lang="en">EN</button>
@@ -84,6 +85,7 @@
         <div class="board-meta">
           <strong id="board-title">스토리보드 4컷</strong>
           <span id="board-duration">총 20초</span>
+          <em class="save-ind" id="save-ind">자동 저장됨</em>
         </div>
         <div class="board-actions">
           <button type="button" class="solid-btn sm" id="btn-play-board">▶ 재생</button>
@@ -158,8 +160,21 @@
     </div>
   </div>
 
+  <!-- Saved Projects Slide-Over Drawer -->
+  <div class="drawer-backdrop" id="proj-drawer" hidden>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="Saved Projects">
+      <div class="drawer-head">
+        <h2 id="drawer-title">내 스토리보드</h2>
+        <button type="button" class="icon-close" id="btn-close-drawer" aria-label="Close">×</button>
+      </div>
+      <button type="button" class="solid-btn drawer-new" id="btn-new-proj">+ 새 스토리보드</button>
+      <div class="proj-list" id="proj-list"></div>
+      <p class="drawer-note" id="drawer-note">모든 보드는 브라우저(localStorage)에 자동 저장됩니다.</p>
+    </aside>
+  </div>
+
   <input type="file" id="hidden-file" accept="image/jpeg,image/png,image/webp" hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
