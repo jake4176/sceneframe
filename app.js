@@ -130,7 +130,12 @@ function renderBoard() {
       <div class="panel-body">
         <div class="panel-top">
           <span class="role-badge">${esc(p.role)}</span>
-          <span class="dur-tag">${p.dur}s · ${esc(p.angle)}</span>
+          <div class="panel-top-right">
+            <span class="dur-tag">${p.dur}s · ${esc(p.angle)}</span>
+            <button type="button" class="reorder-btn" data-act="up" data-i="${i}" ${i === 0 ? "disabled" : ""} title="${en ? "Move up" : "위로"}">↑</button>
+            <button type="button" class="reorder-btn" data-act="down" data-i="${i}" ${i === panels.length - 1 ? "disabled" : ""} title="${en ? "Move down" : "아래로"}">↓</button>
+            <button type="button" class="reorder-btn del" data-act="del" data-i="${i}" ${panels.length <= 1 ? "disabled" : ""} title="${en ? "Delete" : "삭제"}">×</button>
+          </div>
         </div>
         <input class="inline-title" type="text" data-field="headline" data-i="${i}" value="${esc(p.headline)}" aria-label="${en ? "Headline" : "헤드라인"}" />
         <textarea class="inline-cap" rows="2" data-field="caption" data-i="${i}" aria-label="${en ? "Caption" : "자막"}">${esc(p.caption)}</textarea>
@@ -166,6 +171,29 @@ function renderBoard() {
   });
   grid.querySelectorAll("[data-act='gen']").forEach(btn => {
     btn.onclick = () => generatePanelImage(Number(btn.dataset.i));
+  });
+  grid.querySelectorAll("[data-act='up']").forEach(btn => {
+    btn.onclick = () => {
+      const i = Number(btn.dataset.i);
+      if (i <= 0) return;
+      [panels[i - 1], panels[i]] = [panels[i], panels[i - 1]];
+      renderBoard();
+    };
+  });
+  grid.querySelectorAll("[data-act='down']").forEach(btn => {
+    btn.onclick = () => {
+      const i = Number(btn.dataset.i);
+      if (i >= panels.length - 1) return;
+      [panels[i], panels[i + 1]] = [panels[i + 1], panels[i]];
+      renderBoard();
+    };
+  });
+  grid.querySelectorAll("[data-act='del']").forEach(btn => {
+    btn.onclick = () => {
+      if (panels.length <= 1) return;
+      panels.splice(Number(btn.dataset.i), 1);
+      renderBoard();
+    };
   });
 }
 
@@ -305,6 +333,12 @@ function applyLang(next) {
     ? "Draft scenes, captions & prompts in one calm grid — export straight to ClipHook."
     : "컷별 대본·자막·프롬프트를 바로 정리하고 ClipHook JSON으로 내보내세요.";
   document.getElementById("btn-generate").textContent = en ? "Generate" : "생성";
+  document.getElementById("btn-ai-script").textContent = en ? "AI Script" : "AI 대본";
+  document.getElementById("btn-play-board").textContent = en ? "▶ Play" : "▶ 재생";
+  document.getElementById("btn-add-panel").textContent = en ? "+ Add Frame" : "+ 컷 추가";
+  document.getElementById("btn-export-png").textContent = en ? "Board PNG" : "보드 PNG";
+  document.getElementById("btn-p-prev").textContent = en ? "Prev" : "이전";
+  document.getElementById("btn-p-next").textContent = en ? "Next" : "다음";
   document.getElementById("lbl-template").textContent = en ? "Format" : "유형";
   document.getElementById("tpl-ad").textContent = en ? "Product Ad" : "상품 광고";
   document.getElementById("tpl-tip").textContent = en ? "Tips Short" : "정보형 숏폼";
@@ -377,6 +411,246 @@ document.getElementById("btn-dl-json").onclick = () => {
   a.click();
   URL.revokeObjectURL(a.href);
   toast(lang === "en" ? "JSON downloaded!" : "JSON 파일을 저장했어요!");
+};
+
+/* ---------- Add Panel ---------- */
+document.getElementById("btn-add-panel").onclick = () => {
+  const en = lang === "en";
+  const nextIdx = panels.length;
+  const topic = document.getElementById("input-topic").value.trim() || (en ? "New Scene" : "새 장면");
+  panels.push({
+    idx: nextIdx,
+    role: `SCENE ${nextIdx + 1}`,
+    dur: 5,
+    angle: en ? "Medium shot" : "미디엄 샷",
+    headline: en ? "New headline" : "새 헤드라인",
+    caption: en ? `Add details for "${topic}".` : `"${topic}"의 추가 장면을 입력하세요.`,
+    prompt: `Clean editorial photograph for "${topic}", natural studio light, aspect ratio ${ratio}, no text.`,
+    imgUrl: SAMPLE_FRAMES[nextIdx % SAMPLE_FRAMES.length],
+    err: "",
+    loading: false
+  });
+  renderBoard();
+  toast(en ? "Added a new frame!" : "새 컷을 추가했어요!");
+};
+
+/* ---------- AI Script Generator (BYOK Gemini 2.5 Flash) ---------- */
+document.getElementById("btn-ai-script").onclick = async () => {
+  const en = lang === "en";
+  const key = (localStorage.getItem(KEY_STORAGE) || "").trim();
+  if (!key) {
+    openModal();
+    toast(en ? "Enter your Gemini API key to generate custom AI scripts." : "AI 대본 생성을 위해 Gemini API 키를 먼저 입력하세요.");
+    return;
+  }
+  const btn = document.getElementById("btn-ai-script");
+  const topic = document.getElementById("input-topic").value.trim() || (en ? "Minimal ceramic mug ad" : "미니멀 세라믹 머그컵 광고");
+  const oldTxt = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = en ? "Writing..." : "작성 중...";
+  const outLang = en ? "English" : "Korean";
+  const prompt = `Create a ${panelCount}-panel short video storyboard JSON for the topic: "${topic}".
+Format type: ${tpl}. Output headlines, captions, and camera angles in ${outLang}, and write each "prompt" in English for AI image generation (include "aspect ratio ${ratio}, no text").
+Return ONLY valid JSON array with exactly ${panelCount} objects:
+[{"role":"HOOK","dur":4,"angle":"...","headline":"...","caption":"...","prompt":"..."}]`;
+  try {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(friendlyErr(res.status, data?.error?.message));
+    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    const arr = JSON.parse(cleaned);
+    if (!Array.isArray(arr) || !arr.length) throw new Error(en ? "Invalid AI response." : "AI 응답 형식이 올바르지 않습니다.");
+    panels = arr.slice(0, 8).map((it, idx) => ({
+      idx,
+      role: String(it.role || `SCENE ${idx + 1}`).toUpperCase(),
+      dur: Number(it.dur) || 5,
+      angle: String(it.angle || ""),
+      headline: String(it.headline || ""),
+      caption: String(it.caption || ""),
+      prompt: String(it.prompt || ""),
+      imgUrl: panels[idx]?.imgUrl || SAMPLE_FRAMES[idx % SAMPLE_FRAMES.length],
+      err: "",
+      loading: false
+    }));
+    renderBoard();
+    toast(en ? "AI storyboard ready!" : "AI 맞춤 스토리보드 완성!");
+  } catch (e) {
+    toast(e?.name === "TypeError" ? (en ? "Network/CORS error." : "네트워크/CORS 오류") : (e.message || String(e)));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldTxt;
+  }
+};
+
+/* ---------- Animatic Preview Player ---------- */
+let playerIdx = 0;
+let playerPlaying = false;
+let playerTimer = null;
+let playerElapsed = 0;
+
+const playerModal = document.getElementById("player-modal");
+const playerStage = document.getElementById("player-stage");
+
+function renderPlayerFrame() {
+  if (!panels.length) return;
+  const p = panels[playerIdx];
+  playerStage.classList.remove("r-1-1", "r-16-9");
+  if (ratio === "1:1") playerStage.classList.add("r-1-1");
+  if (ratio === "16:9") playerStage.classList.add("r-16-9");
+  document.getElementById("player-img").src = p.imgUrl || SAMPLE_FRAMES[playerIdx % SAMPLE_FRAMES.length];
+  document.getElementById("player-badge").textContent = `0${playerIdx + 1} · ${p.role}`;
+  document.getElementById("player-title").textContent = p.headline;
+  document.getElementById("player-cap").textContent = p.caption;
+  document.getElementById("player-time").textContent = `${playerIdx + 1} / ${panels.length}`;
+  document.getElementById("btn-p-toggle").textContent = playerPlaying
+    ? (lang === "en" ? "Pause" : "일시정지")
+    : (lang === "en" ? "Play" : "재생");
+  const prog = document.getElementById("player-progress");
+  prog.innerHTML = panels.map((_, i) => `<div class="prog-seg ${i < playerIdx ? "done" : ""}"><div class="prog-fill" id="pf-${i}"></div></div>`).join("");
+}
+
+function stopPlayer() {
+  playerPlaying = false;
+  clearInterval(playerTimer);
+  playerTimer = null;
+}
+
+function tickPlayer() {
+  if (!playerPlaying || !panels.length) return;
+  const durMs = Math.max(2, Number(panels[playerIdx].dur) || 4) * 1000;
+  playerElapsed += 80;
+  const pct = Math.min(100, (playerElapsed / durMs) * 100);
+  const fill = document.getElementById(`pf-${playerIdx}`);
+  if (fill) fill.style.width = `${pct}%`;
+  if (playerElapsed >= durMs) {
+    playerElapsed = 0;
+    playerIdx = (playerIdx + 1) % panels.length;
+    renderPlayerFrame();
+  }
+}
+
+document.getElementById("btn-play-board").onclick = () => {
+  if (!panels.length) return;
+  playerIdx = 0; playerElapsed = 0; playerPlaying = true;
+  playerModal.hidden = false;
+  renderPlayerFrame();
+  clearInterval(playerTimer);
+  playerTimer = setInterval(tickPlayer, 80);
+};
+document.getElementById("btn-close-player").onclick = () => { stopPlayer(); playerModal.hidden = true; };
+playerModal.addEventListener("click", (e) => { if (e.target === playerModal) { stopPlayer(); playerModal.hidden = true; } });
+document.getElementById("btn-p-toggle").onclick = () => {
+  playerPlaying = !playerPlaying;
+  document.getElementById("btn-p-toggle").textContent = playerPlaying
+    ? (lang === "en" ? "Pause" : "일시정지")
+    : (lang === "en" ? "Play" : "재생");
+};
+document.getElementById("btn-p-prev").onclick = () => {
+  playerElapsed = 0; playerIdx = (playerIdx - 1 + panels.length) % panels.length; renderPlayerFrame();
+};
+document.getElementById("btn-p-next").onclick = () => {
+  playerElapsed = 0; playerIdx = (playerIdx + 1) % panels.length; renderPlayerFrame();
+};
+
+/* ---------- Export Pitch-Sheet Board PNG ---------- */
+function loadImg(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+document.getElementById("btn-export-png").onclick = async () => {
+  const en = lang === "en";
+  const btn = document.getElementById("btn-export-png");
+  btn.disabled = true;
+  try {
+    const cols = 2;
+    const rows = Math.ceil(panels.length / cols);
+    const W = 1400, pad = 56, gap = 28;
+    const cardW = (W - pad * 2 - gap) / cols;
+    const cardH = 310;
+    const headerH = 110;
+    const H = headerH + rows * cardH + (rows - 1) * gap + pad + 40;
+
+    const c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d");
+    g.fillStyle = "#f8f8f6"; g.fillRect(0, 0, W, H);
+
+    const topic = document.getElementById("input-topic").value.trim() || "SceneFrame Storyboard";
+    const totalSec = panels.reduce((s, p) => s + Number(p.dur || 0), 0);
+    g.fillStyle = "#141413"; g.font = "800 32px Pretendard, system-ui, sans-serif";
+    g.fillText(topic, pad, 62);
+    g.fillStyle = "#71717a"; g.font = "600 18px Pretendard, system-ui, sans-serif";
+    g.fillText(`SceneFrame Studio · ${panels.length} ${en ? "Panels" : "컷"} · ${totalSec}s · ${ratio}`, pad, 92);
+
+    const imgs = await Promise.all(panels.map(p => loadImg(p.imgUrl)));
+    for (let i = 0; i < panels.length; i++) {
+      const p = panels[i];
+      const col = i % cols, row = Math.floor(i / cols);
+      const x = pad + col * (cardW + gap);
+      const y = headerH + row * (cardH + gap);
+
+      g.fillStyle = "#ffffff";
+      g.strokeStyle = "#e7e5e0";
+      g.lineWidth = 2;
+      g.beginPath(); g.roundRect(x, y, cardW, cardH, 16); g.fill(); g.stroke();
+
+      const imgW = 190, imgH = cardH - 36;
+      const ix = x + 18, iy = y + 18;
+      g.save();
+      g.beginPath(); g.roundRect(ix, iy, imgW, imgH, 10); g.clip();
+      const im = imgs[i];
+      if (im) {
+        const sc = Math.max(imgW / im.width, imgH / im.height);
+        const dw = im.width * sc, dh = im.height * sc;
+        g.drawImage(im, ix + (imgW - dw) / 2, iy + (imgH - dh) / 2, dw, dh);
+      } else {
+        g.fillStyle = "#eceae4"; g.fillRect(ix, iy, imgW, imgH);
+      }
+      g.restore();
+
+      const tx = ix + imgW + 22, tw = cardW - imgW - 58;
+      g.fillStyle = "#57534e"; g.font = "800 14px Pretendard, system-ui, sans-serif";
+      g.fillText(`0${i + 1} · ${p.role}  (${p.dur}s)`, tx, y + 48);
+      g.fillStyle = "#141413"; g.font = "800 22px Pretendard, system-ui, sans-serif";
+      g.fillText(p.headline.slice(0, 26), tx, y + 86);
+
+      g.fillStyle = "#57534e"; g.font = "500 16px Pretendard, system-ui, sans-serif";
+      const words = p.caption.split("");
+      let line = "", ly = y + 122;
+      for (const ch of words) {
+        if (g.measureText(line + ch).width > tw) {
+          g.fillText(line, tx, ly); line = ch; ly += 24;
+          if (ly > y + cardH - 40) break;
+        } else line += ch;
+      }
+      if (line && ly <= y + cardH - 28) g.fillText(line, tx, ly);
+
+      g.fillStyle = "#8c8880"; g.font = "600 13px Pretendard, system-ui, sans-serif";
+      g.fillText(p.angle, tx, y + cardH - 26);
+    }
+
+    const a = document.createElement("a");
+    a.href = c.toDataURL("image/png");
+    a.download = "sceneframe-board.png";
+    a.click();
+    toast(en ? "Board PNG saved!" : "스토리보드 PNG를 저장했어요!");
+  } finally {
+    btn.disabled = false;
+  }
 };
 
 // Init

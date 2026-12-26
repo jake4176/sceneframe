@@ -62,7 +62,10 @@ body {
 .solid-btn { background: #141413; color: #fff; border: 1px solid #141413; font-weight: 700; }
 .solid-btn:hover { opacity: 0.88; }
 .solid-btn.lg { padding: 0 24px; height: 44px; font-size: 14px; border-radius: 9px; }
+.solid-btn.sm { padding: 5px 12px; font-size: 12px; }
 .ghost-btn.sm { padding: 5px 11px; font-size: 12px; }
+.ghost-btn.lg-ghost { padding: 0 16px; height: 44px; font-size: 13px; border-radius: 9px; font-weight: 700; color: var(--ink); }
+.ghost-btn:disabled, .solid-btn:disabled { opacity: 0.55; cursor: wait; }
 
 .container { max-width: 1140px; margin: 0 auto; padding: 40px 24px 64px; }
 
@@ -82,7 +85,7 @@ body {
   display: flex; flex-direction: column; gap: 14px;
 }
 .topic-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px;
   padding: 6px; border-radius: 13px;
   background: var(--surface); border: 1px solid var(--line-strong);
   box-shadow: 0 8px 30px rgba(20, 20, 19, 0.05);
@@ -178,6 +181,16 @@ body {
 
 .panel-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .panel-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-top-right { display: flex; align-items: center; gap: 6px; }
+.reorder-btn {
+  width: 22px; height: 22px; border-radius: 5px;
+  border: 1px solid var(--line); background: #fff; color: var(--ink-3);
+  font-size: 11px; font-weight: 700; cursor: pointer;
+  display: grid; place-items: center; padding: 0; line-height: 1;
+}
+.reorder-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--bg); }
+.reorder-btn.del:hover { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
+.reorder-btn:disabled { opacity: 0.35; cursor: default; }
 .role-badge {
   font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; color: var(--ink);
   background: var(--accent-soft); padding: 2px 8px; border-radius: 999px;
@@ -268,6 +281,55 @@ body {
 .field-lbl input:focus { border-color: #141413; background: #fff; }
 .studio-link { font-size: 12px; font-weight: 700; color: var(--ink); text-decoration: underline; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* Animatic Player Modal */
+.player-shell {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px;
+  max-width: 92vw;
+}
+.player-close {
+  position: absolute; top: -14px; right: -14px; z-index: 5;
+  width: 34px; height: 34px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.2); background: #141413; color: #fff;
+  font-size: 20px; cursor: pointer; display: grid; place-items: center;
+}
+.player-stage {
+  position: relative; width: min(360px, 84vw); aspect-ratio: 9 / 16;
+  border-radius: 18px; overflow: hidden; background: #111;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+.player-stage.r-1-1 { width: min(460px, 88vw); aspect-ratio: 1 / 1; }
+.player-stage.r-16-9 { width: min(680px, 90vw); aspect-ratio: 16 / 9; }
+.player-stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.player-scrim {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0.32) 0%, rgba(0,0,0,0.08) 45%, rgba(0,0,0,0.78) 100%);
+}
+.player-progress {
+  position: absolute; top: 12px; left: 12px; right: 12px; z-index: 3;
+  display: flex; gap: 5px;
+}
+.prog-seg {
+  flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.3); overflow: hidden;
+}
+.prog-fill { height: 100%; width: 0%; background: #fff; transition: width 0.08s linear; }
+.prog-seg.done .prog-fill { width: 100%; }
+.player-overlay {
+  position: absolute; left: 20px; right: 20px; bottom: 24px; z-index: 3; color: #fff;
+}
+.player-badge {
+  display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+  background: rgba(255,255,255,0.2); backdrop-filter: blur(6px);
+  padding: 3px 9px; border-radius: 999px; margin-bottom: 10px;
+}
+.player-overlay h3 { margin: 0 0 6px; font-size: 22px; font-weight: 800; line-height: 1.25; text-shadow: 0 2px 12px rgba(0,0,0,0.5); }
+.player-overlay p { margin: 0; font-size: 13.5px; line-height: 1.45; color: rgba(255,255,255,0.92); text-shadow: 0 1px 8px rgba(0,0,0,0.55); }
+.player-ctrl {
+  display: flex; align-items: center; gap: 8px;
+  background: #fff; padding: 8px 14px; border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+}
+.player-time { font-size: 12px; font-weight: 700; color: var(--ink-2); margin-left: 6px; }
 
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(14px);

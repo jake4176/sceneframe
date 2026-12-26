@@ -20,7 +20,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%234f46e5'/%3E%3Crect x='14' y='16' width='16' height='14' rx='3' fill='%23fff'/%3E%3Crect x='34' y='16' width='16' height='14' rx='3' fill='%23a5b4fc'/%3E%3Crect x='14' y='34' width='16' height='14' rx='3' fill='%2367e8f9'/%3E%3Crect x='34' y='34' width='16' height='14' rx='3' fill='%23fff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -51,6 +51,7 @@
       <div class="composer-form">
         <div class="topic-row">
           <input type="text" id="input-topic" value="미니멀 세라믹 머그컵 아침 루틴 광고" placeholder="예: 무선 탁상 조명 출시 15초 광고" />
+          <button type="button" class="ghost-btn lg-ghost" id="btn-ai-script">AI 대본</button>
           <button type="button" class="solid-btn lg" id="btn-generate">생성</button>
         </div>
         <div class="options-row">
@@ -85,6 +86,9 @@
           <span id="board-duration">총 20초</span>
         </div>
         <div class="board-actions">
+          <button type="button" class="solid-btn sm" id="btn-play-board">▶ 재생</button>
+          <button type="button" class="ghost-btn sm" id="btn-add-panel">+ 컷 추가</button>
+          <button type="button" class="ghost-btn sm" id="btn-export-png">보드 PNG</button>
           <button type="button" class="ghost-btn sm" id="btn-copy-all">전체 프롬프트</button>
           <button type="button" class="ghost-btn sm" id="btn-copy-script">대본 복사</button>
           <button type="button" class="ghost-btn sm" id="btn-dl-json">JSON 저장</button>
@@ -131,8 +135,31 @@
     </div>
   </div>
 
+  <!-- Animatic Preview Player Modal -->
+  <div class="modal-backdrop" id="player-modal" hidden>
+    <div class="player-shell" role="dialog" aria-modal="true" aria-label="Animatic Player">
+      <button type="button" class="player-close" id="btn-close-player" aria-label="Close">×</button>
+      <div class="player-stage" id="player-stage">
+        <div class="player-progress" id="player-progress"></div>
+        <img id="player-img" src="" alt="Preview" />
+        <div class="player-scrim"></div>
+        <div class="player-overlay">
+          <span class="player-badge" id="player-badge">01 HOOK</span>
+          <h3 id="player-title"></h3>
+          <p id="player-cap"></p>
+        </div>
+      </div>
+      <div class="player-ctrl">
+        <button type="button" class="ghost-btn sm" id="btn-p-prev">이전</button>
+        <button type="button" class="solid-btn sm" id="btn-p-toggle">일시정지</button>
+        <button type="button" class="ghost-btn sm" id="btn-p-next">다음</button>
+        <span class="player-time" id="player-time">1 / 4</span>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="hidden-file" accept="image/jpeg,image/png,image/webp" hidden />
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
