@@ -75,6 +75,15 @@ const TEMPLATES = {
   }
 };
 
+const SAMPLE_FRAMES = [
+  "samples/frame-01.jpg",
+  "samples/frame-02.jpg",
+  "samples/frame-03.jpg",
+  "samples/frame-04.jpg",
+  "samples/frame-05.jpg",
+  "samples/frame-06.jpg"
+];
+
 function buildStoryboard() {
   const en = lang === "en";
   const topic = document.getElementById("input-topic").value.trim() || (en ? "Minimal Ceramic Mug Morning Ad" : "미니멀 세라믹 머그컵 아침 루틴 광고");
@@ -87,7 +96,7 @@ function buildStoryboard() {
     headline: item.h(topic),
     caption: item.c(topic),
     prompt: item.p(topic, ratio),
-    imgUrl: "",
+    imgUrl: SAMPLE_FRAMES[idx % SAMPLE_FRAMES.length],
     err: "",
     loading: false
   }));
