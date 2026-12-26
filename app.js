@@ -1,0 +1,376 @@
+const KEY_STORAGE = "sceneframe_gemini_api_key";
+const MODEL_STORAGE = "sceneframe_gemini_model";
+const LANG_STORAGE = "sceneframe_lang";
+const DEFAULT_MODEL = "gemini-nano-banana-3";
+
+let lang = localStorage.getItem(LANG_STORAGE) || ((navigator.language || "ko").toLowerCase().startsWith("ko") ? "ko" : "en");
+let tpl = "ad";
+let panelCount = 4;
+let ratio = "9:16";
+let panels = [];
+let uploadTargetIdx = -1;
+
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2300);
+}
+
+const TEMPLATES = {
+  ko: {
+    ad: [
+      { role: "HOOK", dur: 4, angle: "익스트림 클로즈업 · 빠른 줌인", h: (t) => `아직도 이걸 놓치세요?`, c: (t) => `${t} — 첫 3초 안에 시선을 붙잡는 핵심 한 컷.`, p: (t, r) => `Dramatic extreme close-up product shot for "${t}", crisp rim lighting, clean dark studio backdrop, shallow depth of field, high-contrast commercial photography, aspect ratio ${r}, no text.` },
+      { role: "PROBLEM", dur: 5, angle: "아이레벨 · 미디엄 샷", h: (t) => `매번 아쉬웠던 순간`, c: (t) => `기존 방식의 불편함이나 평범한 상황을 대비해 공감을 끌어냅니다.`, p: (t, r) => `Everyday candid scene highlighting the frustrating old problem before using "${t}", slightly muted flat indoor lighting, natural composition, realistic photography, aspect ratio ${r}, no text.` },
+      { role: "VALUE", dur: 6, angle: "45도 탑다운 · 슬로우 패닝", h: (t) => `핵심은 단 하나, 이 디테일`, c: (t) => `${t}의 차별점과 실제 사용 장면을 선명하게 보여줍니다.`, p: (t, r) => `Clean editorial lifestyle shot showcasing "${t}" in action, warm directional sunlight, neat minimalist props, crisp textures, commercial look, aspect ratio ${r}, no text.` },
+      { role: "PROOF", dur: 5, angle: "디테일 컷 · 매크로", h: (t) => `직접 비교해 보니 확 달라요`, c: (t) => `소재·마감·결과 차이를 한눈에 확인할 수 있는 디테일 샷.`, p: (t, r) => `Macro studio detail shot proving quality of "${t}", sharp focus on texture and craftsmanship, soft gradient background, advertising quality, aspect ratio ${r}, no text.` },
+      { role: "USE CASE", dur: 5, angle: "오버더숄더 · 와이드", h: (t) => `일상 어디에나 자연스럽게`, c: (t) => `아침·업무·선물 등 실제 활용 상황을 한 번 더 각인시킵니다.`, p: (t, r) => `Wide lifestyle interior scene featuring "${t}" fitting naturally into a cozy modern home desk, soft ambient daylight, editorial photography, aspect ratio ${r}, no text.` },
+      { role: "CTA", dur: 5, angle: "정면 센터 · 정지 히어로", h: (t) => `지금 바로 확인해 보세요`, c: (t) => `프로필 링크 또는 버튼으로 다음 행동을 짧고 명확하게 유도합니다.`, p: (t, r) => `Clean centered hero packshot of "${t}" with generous negative space for headline overlay, crisp studio shadows, modern ad aesthetic, aspect ratio ${r}, no text.` }
+    ],
+    tip: [
+      { role: "HOOK", dur: 4, angle: "정면 타이트 · 텍스트 강조", h: (t) => `${t}, 핵심만 3가지`, c: (t) => `끝까지 보면 시간·비용을 아끼는 핵심 포인트를 먼저 던집니다.`, p: (t, r) => `Bold minimalist studio background with a single clean focal object representing "${t}", strong contrast, soft spotlight, modern creator aesthetic, aspect ratio ${r}, no text.` },
+      { role: "STEP 1", dur: 5, angle: "하이 앵글 · 핸드 샷", h: (t) => `첫 번째, 시작을 단순하게`, c: (t) => `초보자도 10초 안에 따라 할 수 있는 첫 번째 단계를 보여줍니다.`, p: (t, r) => `Top-down overhead shot of neat hands organizing tools for "${t}", bright clean daylight, crisp editorial photography, aspect ratio ${r}, no text.` },
+      { role: "STEP 2", dur: 6, angle: "사이드 앵글 · 미디엄", h: (t) => `두 번째, 이 실수만 피하세요`, c: (t) => `가장 자주 하는 실수와 바로 고치는 팁을 대비시켜 집중도를 높입니다.`, p: (t, r) => `Side-angle realistic desk workspace demonstrating a smart workflow tip for "${t}", balanced natural lighting, sharp focus, aspect ratio ${r}, no text.` },
+      { role: "SUMMARY", dur: 5, angle: "와이드 센터 · 여백 강조", h: (t) => `저장해 두고 바로 써먹기`, c: (t) => `한 줄 요약 + 저장·공유를 유도하는 마무리 컷.`, p: (t, r) => `Clean calm flatlay composition symbolizing clarity and completion for "${t}", generous empty margin for subtitles, soft lighting, aspect ratio ${r}, no text.` },
+      { role: "EXAMPLE", dur: 5, angle: "클로즈업 · 비교 프레임", h: (t) => `적용 전과 후의 차이`, c: (t) => `간단한 변화로 결과가 얼마나 깔끔해지는지 보여줍니다.`, p: (t, r) => `Crisp studio comparison mood photograph for "${t}", balanced lighting, minimalist clean surface, editorial look, aspect ratio ${r}, no text.` },
+      { role: "CTA", dur: 5, angle: "정면 정지 샷", h: (t) => `다음 편도 궁금하다면 팔로우`, c: (t) => `연속 시리즈 예고와 댓글 질문으로 참여를 끌어냅니다.`, p: (t, r) => `Minimalist dark-to-soft-light studio backdrop with a refined hero object for "${t}", spacious center area, modern typography layout background, aspect ratio ${r}, no text.` }
+    ],
+    story: [
+      { role: "OPENING", dur: 5, angle: "와이드 샷 · 천천히 진입", h: (t) => `이 작은 생각에서 시작했어요`, c: (t) => `브랜드나 프로젝트가 출발한 계기를 담담하게 열어줍니다.`, p: (t, r) => `Atmospheric wide establishing shot evoking the origin story of "${t}", warm morning light through window, cinematic film grain, aspect ratio ${r}, no text.` },
+      { role: "TENSION", dur: 5, angle: "미디엄 클로즈업", h: (t) => `처음엔 쉽지 않았습니다`, c: (t) => `시행착오와 고민의 순간을 솔직하게 담아 신뢰를 쌓습니다.`, p: (t, r) => `Thoughtful close-up of sketches and prototypes on a wooden table for "${t}", moody warm side lighting, documentary photography, aspect ratio ${r}, no text.` },
+      { role: "TURNING POINT", dur: 5, angle: "로 앵글 · 밝기 전환", h: (t) => `방향을 바꾼 단 하나의 기준`, c: (t) => `가장 중요하게 지킨 원칙 하나를 선명하게 보여줍니다.`, p: (t, r) => `Luminous turning-point studio scene unveiling "${t}" as sunlight breaks through, crisp shadows, hopeful editorial tone, aspect ratio ${r}, no text.` },
+      { role: "FINALE", dur: 5, angle: "정면 와이드 · 여운", h: (t) => `이제 당신의 일상 속으로`, c: (t) => `브랜드 메시지와 함께 잔상을 남기며 마무리합니다.`, p: (t, r) => `Serene hero lifestyle frame showcasing "${t}" in peaceful everyday environment, golden hour glow, clean negative space, aspect ratio ${r}, no text.` },
+      { role: "CRAFT", dur: 5, angle: "매크로 디테일", h: (t) => `보이지 않는 디테일까지`, c: (t) => `정성과 마감 디테일을 조용한 리듬으로 보여줍니다.`, p: (t, r) => `Intimate macro photograph highlighting fine materials and craft behind "${t}", soft studio light, rich texture, aspect ratio ${r}, no text.` },
+      { role: "INVITE", dur: 5, angle: "센터 히어로 컷", h: (t) => `함께 다음 장면을 만들어 주세요`, c: (t) => `방문·체험·댓글로 자연스럽게 연결합니다.`, p: (t, r) => `Minimal clean hero composition of "${t}" with calm gradient backdrop and spacious layout area, modern brand film still, aspect ratio ${r}, no text.` }
+    ]
+  },
+  en: {
+    ad: [
+      { role: "HOOK", dur: 4, angle: "Extreme close-up · Fast push-in", h: () => `Still overlooking this?`, c: (t) => `Grab attention in the first 3 seconds with "${t}".`, p: (t, r) => `Dramatic extreme close-up product shot for "${t}", crisp rim lighting, clean dark studio backdrop, shallow depth of field, high-contrast commercial photography, aspect ratio ${r}, no text.` },
+      { role: "PROBLEM", dur: 5, angle: "Eye-level · Medium shot", h: () => `The usual frustration`, c: () => `Contrast the old, clunky way to build instant empathy.`, p: (t, r) => `Everyday candid scene highlighting the frustrating old problem before using "${t}", slightly muted flat indoor lighting, natural composition, realistic photography, aspect ratio ${r}, no text.` },
+      { role: "VALUE", dur: 6, angle: "45° overhead · Slow pan", h: () => `One detail changes everything`, c: (t) => `Show "${t}" in crisp real-world use.`, p: (t, r) => `Clean editorial lifestyle shot showcasing "${t}" in action, warm directional sunlight, neat minimalist props, crisp textures, commercial look, aspect ratio ${r}, no text.` },
+      { role: "PROOF", dur: 5, angle: "Macro detail cut", h: () => `See the difference up close`, c: () => `Highlight materials, finish, or clear before/after quality.`, p: (t, r) => `Macro studio detail shot proving quality of "${t}", sharp focus on texture and craftsmanship, soft gradient background, advertising quality, aspect ratio ${r}, no text.` },
+      { role: "USE CASE", dur: 5, angle: "Over-the-shoulder · Wide", h: () => `Built for daily flow`, c: () => `Anchor it in morning routines, desk setups, or gifting.`, p: (t, r) => `Wide lifestyle interior scene featuring "${t}" fitting naturally into a cozy modern home desk, soft ambient daylight, editorial photography, aspect ratio ${r}, no text.` },
+      { role: "CTA", dur: 5, angle: "Centered hero packshot", h: () => `Try it today`, c: () => `One clear call-to-action with generous headline space.`, p: (t, r) => `Clean centered hero packshot of "${t}" with generous negative space for headline overlay, crisp studio shadows, modern ad aesthetic, aspect ratio ${r}, no text.` }
+    ],
+    tip: [
+      { role: "HOOK", dur: 4, angle: "Tight center · Bold headline", h: (t) => `3 quick tips: ${t}`, c: () => `Lead with the outcome so viewers stay till the end.`, p: (t, r) => `Bold minimalist studio background with a single clean focal object representing "${t}", strong contrast, soft spotlight, modern creator aesthetic, aspect ratio ${r}, no text.` },
+      { role: "STEP 1", dur: 5, angle: "Top-down · Hands in frame", h: () => `Start simple`, c: () => `Show the first 10-second move anyone can copy.`, p: (t, r) => `Top-down overhead shot of neat hands organizing tools for "${t}", bright clean daylight, crisp editorial photography, aspect ratio ${r}, no text.` },
+      { role: "STEP 2", dur: 6, angle: "Side angle · Medium", h: () => `Skip this common mistake`, c: () => `Pair the pitfall with the quick fix for instant clarity.`, p: (t, r) => `Side-angle realistic desk workspace demonstrating a smart workflow tip for "${t}", balanced natural lighting, sharp focus, aspect ratio ${r}, no text.` },
+      { role: "SUMMARY", dur: 5, angle: "Wide center · Open margin", h: () => `Save this for later`, c: () => `Wrap with a crisp takeaway and bookmark prompt.`, p: (t, r) => `Clean calm flatlay composition symbolizing clarity and completion for "${t}", generous empty margin for subtitles, soft lighting, aspect ratio ${r}, no text.` },
+      { role: "EXAMPLE", dur: 5, angle: "Close-up comparison frame", h: () => `Before vs. after`, c: () => `Visualize how much cleaner the result becomes.`, p: (t, r) => `Crisp studio comparison mood photograph for "${t}", balanced lighting, minimalist clean surface, editorial look, aspect ratio ${r}, no text.` },
+      { role: "CTA", dur: 5, angle: "Static center frame", h: () => `Follow for part 2`, c: () => `Tease the next tip and invite a quick comment.`, p: (t, r) => `Minimalist dark-to-soft-light studio backdrop with a refined hero object for "${t}", spacious center area, modern layout background, aspect ratio ${r}, no text.` }
+    ],
+    story: [
+      { role: "OPENING", dur: 5, angle: "Wide establishing · Slow push", h: () => `It started with one idea`, c: (t) => `Open warmly with the moment behind "${t}".`, p: (t, r) => `Atmospheric wide establishing shot evoking the origin story of "${t}", warm morning light through window, cinematic film grain, aspect ratio ${r}, no text.` },
+      { role: "TENSION", dur: 5, angle: "Medium close-up", h: () => `Early drafts were messy`, c: () => `Share honest trial-and-error to build real trust.`, p: (t, r) => `Thoughtful close-up of sketches and prototypes on a wooden table for "${t}", moody warm side lighting, documentary photography, aspect ratio ${r}, no text.` },
+      { role: "TURNING POINT", dur: 5, angle: "Low angle · Bright lift", h: () => `The rule we kept`, c: () => `Spot the single principle that shaped the final result.`, p: (t, r) => `Luminous turning-point studio scene unveiling "${t}" as sunlight breaks through, crisp shadows, hopeful editorial tone, aspect ratio ${r}, no text.` },
+      { role: "FINALE", dur: 5, angle: "Wide center · Warm linger", h: () => `Made for your everyday`, c: () => `Close calmly with a memorable brand frame.`, p: (t, r) => `Serene hero lifestyle frame showcasing "${t}" in peaceful everyday environment, golden hour glow, clean negative space, aspect ratio ${r}, no text.` },
+      { role: "CRAFT", dur: 5, angle: "Macro texture shot", h: () => `Details you can feel`, c: () => `Slow down on quiet craftsmanship and materials.`, p: (t, r) => `Intimate macro photograph highlighting fine materials and craft behind "${t}", soft studio light, rich texture, aspect ratio ${r}, no text.` },
+      { role: "INVITE", dur: 5, angle: "Centered hero frame", h: () => `Be part of the next chapter`, c: () => `Guide viewers gently to explore or comment.`, p: (t, r) => `Minimal clean hero composition of "${t}" with calm gradient backdrop and spacious layout area, modern brand film still, aspect ratio ${r}, no text.` }
+    ]
+  }
+};
+
+function buildStoryboard() {
+  const en = lang === "en";
+  const topic = document.getElementById("input-topic").value.trim() || (en ? "Minimal Ceramic Mug Morning Ad" : "미니멀 세라믹 머그컵 아침 루틴 광고");
+  const list = TEMPLATES[lang][tpl].slice(0, panelCount);
+  panels = list.map((item, idx) => ({
+    idx,
+    role: item.role,
+    dur: item.dur,
+    angle: item.angle,
+    headline: item.h(topic),
+    caption: item.c(topic),
+    prompt: item.p(topic, ratio),
+    imgUrl: "",
+    err: "",
+    loading: false
+  }));
+  renderBoard();
+}
+
+function renderBoard() {
+  const en = lang === "en";
+  const grid = document.getElementById("board-grid");
+  const totalSec = panels.reduce((s, p) => s + Number(p.dur || 0), 0);
+  document.getElementById("board-title").textContent = en ? `Storyboard · ${panels.length} Panels` : `스토리보드 ${panels.length}컷`;
+  document.getElementById("board-duration").textContent = en ? `Total ${totalSec}s` : `총 ${totalSec}초`;
+
+  const ratioCls = ratio === "1:1" ? "r-1-1" : ratio === "16:9" ? "r-16-9" : "r-9-16";
+  grid.innerHTML = panels.map((p, i) => `
+    <article class="panel-card ${ratioCls}" data-i="${i}">
+      <div class="panel-visual">
+        <span class="panel-num">0${i + 1}</span>
+        <div class="panel-img-wrap">
+          ${p.imgUrl
+            ? `<img src="${p.imgUrl}" alt="Panel ${i + 1}"/>`
+            : `<div class="panel-ph">${p.loading ? (en ? "Generating..." : "시안 생성 중...") : (en ? `${ratio} Frame<br/>Upload or AI preview` : `${ratio} 프레임<br/>사진 업로드 / AI 시안`)}</div>`
+          }
+        </div>
+        <div class="vis-btns">
+          <button type="button" class="mini-btn" data-act="upload" data-i="${i}">${en ? "Upload" : "업로드"}</button>
+          <button type="button" class="mini-btn primary" data-act="gen" data-i="${i}" ${p.loading ? "disabled" : ""}>${p.loading ? "..." : (p.imgUrl ? (en ? "Retry" : "재생성") : (en ? "AI Frame" : "AI 시안"))}</button>
+        </div>
+        ${p.err ? `<div class="card-err">${esc(p.err)}</div>` : ""}
+      </div>
+      <div class="panel-body">
+        <div class="panel-top">
+          <span class="role-badge">${esc(p.role)}</span>
+          <span class="dur-tag">${p.dur}s · ${esc(p.angle)}</span>
+        </div>
+        <label class="field-sm">
+          <span>${en ? "Headline" : "컷 헤드라인"}</span>
+          <input type="text" data-field="headline" data-i="${i}" value="${esc(p.headline)}" />
+        </label>
+        <label class="field-sm">
+          <span>${en ? "Caption / Narration" : "자막 / 내레이션"}</span>
+          <input type="text" data-field="caption" data-i="${i}" value="${esc(p.caption)}" />
+        </label>
+        <label class="field-sm">
+          <span class="prompt-head">
+            <span>${en ? "AI Image Prompt" : "AI 이미지 프롬프트"}</span>
+            <button type="button" class="copy-link" data-act="copy-p" data-i="${i}">${en ? "Copy" : "복사"}</button>
+          </span>
+          <textarea rows="3" data-field="prompt" data-i="${i}">${esc(p.prompt)}</textarea>
+        </label>
+      </div>
+    </article>
+  `).join("");
+
+  grid.querySelectorAll("[data-field]").forEach(el => {
+    el.addEventListener("input", () => {
+      const idx = Number(el.dataset.i);
+      panels[idx][el.dataset.field] = el.value;
+    });
+  });
+  grid.querySelectorAll("[data-act='copy-p']").forEach(btn => {
+    btn.onclick = () => copyText(panels[Number(btn.dataset.i)].prompt, lang === "en" ? "Prompt copied!" : "프롬프트를 복사했어요!");
+  });
+  grid.querySelectorAll("[data-act='upload']").forEach(btn => {
+    btn.onclick = () => {
+      uploadTargetIdx = Number(btn.dataset.i);
+      document.getElementById("hidden-file").click();
+    };
+  });
+  grid.querySelectorAll("[data-act='gen']").forEach(btn => {
+    btn.onclick = () => generatePanelImage(Number(btn.dataset.i));
+  });
+}
+
+async function copyText(text, okMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(okMsg);
+  } catch {
+    toast(lang === "en" ? "Copy failed — select manually." : "복사 실패 — 직접 선택해 복사해 주세요.");
+  }
+}
+
+function buildClipHookJson() {
+  const topic = document.getElementById("input-topic").value.trim() || "SceneFrame Project";
+  const slug = topic.toLowerCase().replace(/[^a-z0-9가-힣]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "sceneframe";
+  return {
+    id: slug,
+    title: topic,
+    scenes: panels.map(p => ({
+      tag: p.role,
+      title: p.headline,
+      sub: p.angle,
+      caption: p.caption,
+      duration: p.dur,
+      ...(p.imgUrl ? { bgImage: p.imgUrl } : {})
+    }))
+  };
+}
+
+function friendlyErr(status, fallback) {
+  const en = lang === "en";
+  if (status === 401) return en ? "401: Invalid API key." : "401: API 키가 올바르지 않습니다.";
+  if (status === 403) return en ? "403: Access denied or billing needed." : "403: 권한 또는 결제 설정을 확인하세요.";
+  if (status === 404) return en ? "404: Model ID not available." : "404: 모델 ID가 지원되지 않습니다.";
+  if (status === 429) return en ? "429: Rate limit. Try again." : "429: 요청 한도 초과. 잠시 후 재시도하세요.";
+  return fallback || `HTTP ${status}`;
+}
+
+async function callGeminiImage(key, model, promptText, useCfg) {
+  const genCfg = { responseModalities: ["IMAGE"] };
+  if (useCfg) genCfg.imageConfig = { aspectRatio: ratio };
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: genCfg
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function generatePanelImage(idx) {
+  const key = (localStorage.getItem(KEY_STORAGE) || "").trim();
+  const model = (localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODEL).trim();
+  if (!key) {
+    openModal();
+    toast(lang === "en" ? "Enter your Gemini API key first." : "먼저 Gemini API 키를 입력하세요.");
+    return;
+  }
+  const p = panels[idx];
+  p.loading = true; p.err = "";
+  renderBoard();
+  try {
+    let out = await callGeminiImage(key, model, p.prompt, true);
+    if (!out.ok && out.status === 400) out = await callGeminiImage(key, model, p.prompt, false);
+    if (!out.ok) throw new Error(friendlyErr(out.status, out.data?.error?.message));
+    const parts = out.data?.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find(x => x?.inlineData?.data || x?.inline_data?.data);
+    if (!imgPart) throw new Error(lang === "en" ? "No image returned." : "이미지 응답이 비어 있습니다.");
+    const inline = imgPart.inlineData || imgPart.inline_data;
+    p.imgUrl = `data:${inline.mimeType || inline.mime_type || "image/png"};base64,${inline.data}`;
+    toast(lang === "en" ? `Frame 0${idx + 1} generated!` : `0${idx + 1}번 시안 생성 완료!`);
+  } catch (e) {
+    p.err = e?.name === "TypeError"
+      ? (lang === "en" ? "Network/CORS error calling Gemini API." : "네트워크/CORS 오류: API에 연결할 수 없습니다.")
+      : (e.message || String(e));
+  } finally {
+    p.loading = false;
+    renderBoard();
+  }
+}
+
+/* ---------- Modal ---------- */
+const modal = document.getElementById("api-modal");
+function openModal() {
+  document.getElementById("input-key").value = localStorage.getItem(KEY_STORAGE) || "";
+  document.getElementById("input-model").value = localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODEL;
+  modal.hidden = false;
+}
+function closeModal() { modal.hidden = true; }
+document.getElementById("btn-api-modal").onclick = openModal;
+document.getElementById("btn-close-modal").onclick = closeModal;
+modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+document.getElementById("btn-save-key").onclick = () => {
+  const k = document.getElementById("input-key").value.trim();
+  const m = document.getElementById("input-model").value.trim() || DEFAULT_MODEL;
+  if (k) localStorage.setItem(KEY_STORAGE, k);
+  localStorage.setItem(MODEL_STORAGE, m);
+  closeModal();
+  toast(lang === "en" ? "Saved in browser!" : "브라우저에 저장했어요!");
+};
+document.getElementById("btn-clear-key").onclick = () => {
+  localStorage.removeItem(KEY_STORAGE);
+  document.getElementById("input-key").value = "";
+  toast(lang === "en" ? "API key cleared." : "저장된 API 키를 삭제했어요.");
+};
+
+/* ---------- File Upload ---------- */
+document.getElementById("hidden-file").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file || uploadTargetIdx < 0) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    panels[uploadTargetIdx].imgUrl = String(reader.result || "");
+    panels[uploadTargetIdx].err = "";
+    renderBoard();
+    toast(lang === "en" ? "Image uploaded!" : "이미지를 적용했어요!");
+  };
+  reader.readAsDataURL(file);
+});
+
+/* ---------- i18n ---------- */
+function applyLang(next) {
+  lang = next === "en" ? "en" : "ko";
+  localStorage.setItem(LANG_STORAGE, lang);
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+  const en = lang === "en";
+  document.getElementById("hdr-sub").textContent = en ? "Storyboard & Prompt Studio" : "스토리보드 · 프롬프트 스튜디오";
+  document.getElementById("btn-api-modal").textContent = en ? "AI Key" : "AI 키 설정";
+  document.getElementById("btn-copy-all").textContent = en ? "Copy All Prompts" : "전체 프롬프트 복사";
+  document.getElementById("hero-title").textContent = en ? "One topic → 4/6-panel storyboard" : "주제 한 줄 → 4컷·6컷 스토리보드";
+  document.getElementById("hero-sub").textContent = en
+    ? "Draft scripts, captions, camera angles & AI prompts right in your browser, then export straight to ClipHook."
+    : "대본·자막·카메라 앵글·AI 이미지 프롬프트를 브라우저에서 즉시 짜고, ClipHook으로 넘겨 9:16 쇼츠로 만드세요.";
+  document.getElementById("btn-generate").textContent = en ? "Generate Board" : "스토리보드 생성";
+  document.getElementById("lbl-template").textContent = en ? "Format" : "유형";
+  document.getElementById("tpl-ad").textContent = en ? "Product Ad" : "상품 광고";
+  document.getElementById("tpl-tip").textContent = en ? "Tips Short" : "정보형 숏폼";
+  document.getElementById("tpl-story").textContent = en ? "Brand Story" : "브랜드 스토리";
+  document.getElementById("lbl-panels").textContent = en ? "Panels" : "컷 수";
+  document.getElementById("cnt-4").textContent = en ? "4 Panels" : "4컷";
+  document.getElementById("cnt-6").textContent = en ? "6 Panels" : "6컷";
+  document.getElementById("lbl-ratio").textContent = en ? "Ratio" : "비율";
+  document.getElementById("btn-copy-script").textContent = en ? "Copy Script" : "대본만 복사";
+  document.getElementById("btn-dl-json").textContent = en ? "Download JSON" : "JSON 파일 저장";
+  document.getElementById("ftr-free").textContent = en ? "Free in-browser planner · No signup required" : "가입·서버 비용 없이 브라우저에서 무료 동작";
+  document.getElementById("ftr-note").textContent = en
+    ? "Optional AI frame previews use your own Gemini API key (BYOK), sent directly from your browser to Google without passing through our server."
+    : "AI 시안 생성은 선택 기능(BYOK)이며, 입력한 Gemini API 키는 우리 서버를 거치지 않고 브라우저에서 Google API로 직접 전송됩니다.";
+  document.getElementById("modal-title").textContent = en ? "Gemini API Key (BYOK)" : "Gemini AI 키 설정 (BYOK)";
+  document.getElementById("modal-desc").textContent = en
+    ? "Your key is stored only in browser localStorage and sent directly from your browser to the Google Gemini API."
+    : "키를 입력하면 각 컷의 참고 시안 이미지를 생성할 수 있습니다. 키는 브라우저(localStorage)에만 저장되며 우리 서버를 거치지 않고 Google Gemini API로 직접 전송됩니다.";
+  document.getElementById("lbl-model").textContent = en ? "Model ID" : "모델 ID";
+  document.getElementById("lbl-key").textContent = en ? "Gemini API Key" : "Gemini API 키";
+  document.getElementById("lnk-aistudio").textContent = en ? "Get a key at Google AI Studio ↗" : "Google AI Studio에서 키 발급받기 ↗";
+  document.getElementById("btn-clear-key").textContent = en ? "Clear" : "키 삭제";
+  document.getElementById("btn-save-key").textContent = en ? "Save" : "저장";
+
+  const topicEl = document.getElementById("input-topic");
+  if (en && topicEl.value === "미니멀 세라믹 머그컵 아침 루틴 광고") topicEl.value = "Minimal Ceramic Mug Morning Ad";
+  if (!en && topicEl.value === "Minimal Ceramic Mug Morning Ad") topicEl.value = "미니멀 세라믹 머그컵 아침 루틴 광고";
+  buildStoryboard();
+}
+
+/* ---------- Events ---------- */
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => applyLang(b.dataset.lang));
+document.querySelectorAll("[data-tpl]").forEach(b => b.onclick = () => {
+  tpl = b.dataset.tpl;
+  document.querySelectorAll("[data-tpl]").forEach(x => x.classList.toggle("active", x === b));
+  buildStoryboard();
+});
+document.querySelectorAll("[data-count]").forEach(b => b.onclick = () => {
+  panelCount = Number(b.dataset.count) || 4;
+  document.querySelectorAll("[data-count]").forEach(x => x.classList.toggle("active", x === b));
+  buildStoryboard();
+});
+document.querySelectorAll("[data-ratio]").forEach(b => b.onclick = () => {
+  ratio = b.dataset.ratio;
+  document.querySelectorAll("[data-ratio]").forEach(x => x.classList.toggle("active", x === b));
+  buildStoryboard();
+});
+document.getElementById("btn-generate").onclick = () => {
+  buildStoryboard();
+  toast(lang === "en" ? "Storyboard updated!" : "스토리보드를 새로 생성했어요!");
+};
+document.getElementById("btn-copy-all").onclick = () => {
+  const txt = panels.map((p, i) => `[0${i + 1} ${p.role}] ${p.prompt}`).join("\n\n");
+  copyText(txt, lang === "en" ? "All prompts copied!" : "전체 프롬프트를 복사했어요!");
+};
+document.getElementById("btn-copy-script").onclick = () => {
+  const txt = panels.map((p, i) => `0${i + 1} (${p.role}, ${p.dur}s) ${p.headline}\n${p.caption}`).join("\n\n");
+  copyText(txt, lang === "en" ? "Script copied!" : "대본을 복사했어요!");
+};
+document.getElementById("btn-export-json").onclick = () => {
+  const json = JSON.stringify(buildClipHookJson(), null, 2);
+  copyText(json, lang === "en" ? "ClipHook JSON copied!" : "ClipHook JSON을 복사했어요! ClipHook에서 불러오기 하세요.");
+};
+document.getElementById("btn-dl-json").onclick = () => {
+  const data = buildClipHookJson();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${data.id || "sceneframe"}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(lang === "en" ? "JSON downloaded!" : "JSON 파일을 저장했어요!");
+};
+
+// Init
+applyLang(lang);
