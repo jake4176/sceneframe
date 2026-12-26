@@ -105,16 +105,16 @@ function renderBoard() {
   grid.innerHTML = panels.map((p, i) => `
     <article class="panel-card ${ratioCls}" data-i="${i}">
       <div class="panel-visual">
-        <span class="panel-num">0${i + 1}</span>
         <div class="panel-img-wrap">
+          <span class="panel-num">0${i + 1}</span>
           ${p.imgUrl
             ? `<img src="${p.imgUrl}" alt="Panel ${i + 1}"/>`
-            : `<div class="panel-ph">${p.loading ? (en ? "Generating..." : "시안 생성 중...") : (en ? `${ratio} Frame<br/>Upload or AI preview` : `${ratio} 프레임<br/>사진 업로드 / AI 시안`)}</div>`
+            : `<div class="panel-ph"><b>0${i + 1}</b><span>${p.loading ? (en ? "Generating..." : "생성 중...") : ratio}</span></div>`
           }
         </div>
         <div class="vis-btns">
           <button type="button" class="mini-btn" data-act="upload" data-i="${i}">${en ? "Upload" : "업로드"}</button>
-          <button type="button" class="mini-btn primary" data-act="gen" data-i="${i}" ${p.loading ? "disabled" : ""}>${p.loading ? "..." : (p.imgUrl ? (en ? "Retry" : "재생성") : (en ? "AI Frame" : "AI 시안"))}</button>
+          <button type="button" class="mini-btn primary" data-act="gen" data-i="${i}" ${p.loading ? "disabled" : ""}>${p.loading ? "..." : (p.imgUrl ? (en ? "Retry" : "재생성") : (en ? "AI" : "AI 생성"))}</button>
         </div>
         ${p.err ? `<div class="card-err">${esc(p.err)}</div>` : ""}
       </div>
@@ -123,21 +123,15 @@ function renderBoard() {
           <span class="role-badge">${esc(p.role)}</span>
           <span class="dur-tag">${p.dur}s · ${esc(p.angle)}</span>
         </div>
-        <label class="field-sm">
-          <span>${en ? "Headline" : "컷 헤드라인"}</span>
-          <input type="text" data-field="headline" data-i="${i}" value="${esc(p.headline)}" />
-        </label>
-        <label class="field-sm">
-          <span>${en ? "Caption / Narration" : "자막 / 내레이션"}</span>
-          <input type="text" data-field="caption" data-i="${i}" value="${esc(p.caption)}" />
-        </label>
-        <label class="field-sm">
-          <span class="prompt-head">
-            <span>${en ? "AI Image Prompt" : "AI 이미지 프롬프트"}</span>
+        <input class="inline-title" type="text" data-field="headline" data-i="${i}" value="${esc(p.headline)}" aria-label="${en ? "Headline" : "헤드라인"}" />
+        <textarea class="inline-cap" rows="2" data-field="caption" data-i="${i}" aria-label="${en ? "Caption" : "자막"}">${esc(p.caption)}</textarea>
+        <details class="prompt-drawer">
+          <summary>
+            <span class="sum-left">▸ ${en ? "AI Prompt" : "AI 프롬프트"}</span>
             <button type="button" class="copy-link" data-act="copy-p" data-i="${i}">${en ? "Copy" : "복사"}</button>
-          </span>
-          <textarea rows="3" data-field="prompt" data-i="${i}">${esc(p.prompt)}</textarea>
-        </label>
+          </summary>
+          <textarea class="prompt-ta" rows="3" data-field="prompt" data-i="${i}">${esc(p.prompt)}</textarea>
+        </details>
       </div>
     </article>
   `).join("");
@@ -149,7 +143,11 @@ function renderBoard() {
     });
   });
   grid.querySelectorAll("[data-act='copy-p']").forEach(btn => {
-    btn.onclick = () => copyText(panels[Number(btn.dataset.i)].prompt, lang === "en" ? "Prompt copied!" : "프롬프트를 복사했어요!");
+    btn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      copyText(panels[Number(btn.dataset.i)].prompt, lang === "en" ? "Prompt copied!" : "프롬프트를 복사했어요!");
+    };
   });
   grid.querySelectorAll("[data-act='upload']").forEach(btn => {
     btn.onclick = () => {
@@ -290,14 +288,14 @@ function applyLang(next) {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
   const en = lang === "en";
-  document.getElementById("hdr-sub").textContent = en ? "Storyboard & Prompt Studio" : "스토리보드 · 프롬프트 스튜디오";
-  document.getElementById("btn-api-modal").textContent = en ? "AI Key" : "AI 키 설정";
-  document.getElementById("btn-copy-all").textContent = en ? "Copy All Prompts" : "전체 프롬프트 복사";
-  document.getElementById("hero-title").textContent = en ? "One topic → 4/6-panel storyboard" : "주제 한 줄 → 4컷·6컷 스토리보드";
+  document.getElementById("hdr-sub").textContent = en ? "Storyboard Studio" : "스토리보드 · 프롬프트 스튜디오";
+  document.getElementById("btn-api-modal").textContent = en ? "AI Key" : "AI 키";
+  document.getElementById("btn-copy-all").textContent = en ? "Copy Prompts" : "전체 프롬프트";
+  document.getElementById("hero-title").textContent = en ? "One line → Clean storyboard" : "주제 한 줄로 스토리보드 완성";
   document.getElementById("hero-sub").textContent = en
-    ? "Draft scripts, captions, camera angles & AI prompts right in your browser, then export straight to ClipHook."
-    : "대본·자막·카메라 앵글·AI 이미지 프롬프트를 브라우저에서 즉시 짜고, ClipHook으로 넘겨 9:16 쇼츠로 만드세요.";
-  document.getElementById("btn-generate").textContent = en ? "Generate Board" : "스토리보드 생성";
+    ? "Draft scenes, captions & prompts in one calm grid — export straight to ClipHook."
+    : "컷별 대본·자막·프롬프트를 바로 정리하고 ClipHook JSON으로 내보내세요.";
+  document.getElementById("btn-generate").textContent = en ? "Generate" : "생성";
   document.getElementById("lbl-template").textContent = en ? "Format" : "유형";
   document.getElementById("tpl-ad").textContent = en ? "Product Ad" : "상품 광고";
   document.getElementById("tpl-tip").textContent = en ? "Tips Short" : "정보형 숏폼";
@@ -306,8 +304,8 @@ function applyLang(next) {
   document.getElementById("cnt-4").textContent = en ? "4 Panels" : "4컷";
   document.getElementById("cnt-6").textContent = en ? "6 Panels" : "6컷";
   document.getElementById("lbl-ratio").textContent = en ? "Ratio" : "비율";
-  document.getElementById("btn-copy-script").textContent = en ? "Copy Script" : "대본만 복사";
-  document.getElementById("btn-dl-json").textContent = en ? "Download JSON" : "JSON 파일 저장";
+  document.getElementById("btn-copy-script").textContent = en ? "Copy Script" : "대본 복사";
+  document.getElementById("btn-dl-json").textContent = en ? "Save JSON" : "JSON 저장";
   document.getElementById("ftr-free").textContent = en ? "Free in-browser planner · No signup required" : "가입·서버 비용 없이 브라우저에서 무료 동작";
   document.getElementById("ftr-note").textContent = en
     ? "Optional AI frame previews use your own Gemini API key (BYOK), sent directly from your browser to Google without passing through our server."
